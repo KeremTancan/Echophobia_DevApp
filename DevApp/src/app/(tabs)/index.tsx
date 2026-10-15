@@ -12,7 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { COLORS } from '../../constants/theme';
 import HeaderBar from '../../components/HeaderBar';
-import { fetchSteamMetrics, SteamMetrics, ECHOPHOBIA_STEAM_METRICS } from '../../services/steamService';
+import { fetchSteamMetrics, SteamMetrics } from '../../services/steamService';
 import {
   fetchLiveGameTelemetry,
   syncIncrementalTelemetry,
@@ -22,22 +22,26 @@ import {
 import { useGame } from '../../context/GameContext';
 
 export default function OverviewScreen() {
-  const { activeGame } = useGame();
-  const [steam, setSteam] = useState<SteamMetrics>(ECHOPHOBIA_STEAM_METRICS);
+  const { activeGame, steamworksApiKey } = useGame();
+  const [steam, setSteam] = useState<SteamMetrics | null>(null);
   const [telemetry, setTelemetry] = useState<GameTelemetryStats>(FALLBACK_TELEMETRY_STATS);
   const [refreshing, setRefreshing] = useState(false);
 
   const loadData = async () => {
-    const sData = await fetchSteamMetrics(activeGame.id);
-    const tData = await fetchLiveGameTelemetry();
-    setSteam(sData);
-    setTelemetry(tData);
+    try {
+      const sData = await fetchSteamMetrics(activeGame, steamworksApiKey);
+      const tData = await fetchLiveGameTelemetry();
+      setSteam(sData);
+      setTelemetry(tData);
+    } catch {
+      // sessiz fallback
+    }
   };
 
   const onRefresh = async () => {
     setRefreshing(true);
     try {
-      const sData = await fetchSteamMetrics(activeGame.id);
+      const sData = await fetchSteamMetrics(activeGame, steamworksApiKey);
       const syncResult = await syncIncrementalTelemetry();
       setSteam(sData);
       setTelemetry(syncResult.stats);
@@ -50,9 +54,12 @@ export default function OverviewScreen() {
 
   useEffect(() => {
     loadData();
-  }, [activeGame.id]);
+  }, [activeGame.id, activeGame.steamAppId, steamworksApiKey]);
 
   const latestMatch = telemetry.recentMatches[0];
+  const isDemo = activeGame.status === 'demo';
+  const isPlaytest = activeGame.status === 'playtest';
+  const isUnreleased = activeGame.status === 'unreleased';
 
   return (
     <View style={styles.container}>
@@ -65,34 +72,129 @@ export default function OverviewScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.accent} />
         }
       >
-        {/* Hero Steam Card: Wishlist & Temel Metrikler */}
+        {/* Hero Steam Card: Duruma Göre Akıllı Metrikler */}
         <View style={styles.heroCard}>
           <View style={styles.heroTopRow}>
-            <Text style={styles.heroSub}>Toplam Steam Wishlist</Text>
+            <Text style={styles.heroSub}>
+              {isDemo
+                ? 'Canlı Demo Oyuncu Havuzu'
+                : isPlaytest
+                ? 'Playtest Aktif Lisans Havuzu'
+                : isUnreleased
+                ? 'Toplam Steam Wishlist'
+                : 'Net Hakediş Geliri'}
+            </Text>
             <View style={styles.softTrendBadge}>
-              <Ionicons name="trending-up" size={12} color={COLORS.accent} />
-              <Text style={styles.softTrendText}>+{steam.wishlist.dailyChange} bugün</Text>
+              <Ionicons
+                name={isDemo || isPlaytest ? 'pulse' : 'trending-up'}
+                size={12}
+                color={COLORS.accent}
+              />
+              <Text style={styles.softTrendText}>
+                {isDemo
+                  ? 'Yayında • Aktif'
+                  : isPlaytest
+                  ? 'Kapalı Test'
+                  : isUnreleased
+                  ? `+${steam?.wishlist?.dailyChange ?? 0} bugün`
+                  : '+0% bu ay'}
+              </Text>
             </View>
           </View>
 
-          <Text style={styles.heroMainValue}>{steam.wishlist.total.toLocaleString()}</Text>
+          <Text style={styles.heroMainValue}>
+            {isDemo
+              ? `${activeGame.activePlayersCCU} Online`
+              : isPlaytest
+              ? `${activeGame.steamworksStats?.lifetimeTotalUnits ?? 0} Aktif Lisans`
+              : isUnreleased
+              ? (steam?.wishlist?.total ?? activeGame.totalWishlists ?? 0).toLocaleString()
+              : `$${(steam?.sales?.netRevenueUSD ?? 0).toLocaleString()}`}
+          </Text>
 
           {/* 3'lü Soft Alt Metrik Şeridi */}
           <View style={styles.heroStatsRow}>
-            <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatLabel}>Anlık CCU</Text>
-              <Text style={[styles.heroStatVal, { color: COLORS.accent }]}>{steam.ccu.current}</Text>
-            </View>
-            <View style={styles.heroDivider} />
-            <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatLabel}>Net Gelir</Text>
-              <Text style={styles.heroStatVal}>${Math.round(steam.sales.netRevenueUSD / 1000)}k</Text>
-            </View>
-            <View style={styles.heroDivider} />
-            <View style={styles.heroStatItem}>
-              <Text style={styles.heroStatLabel}>İncelemeler</Text>
-              <Text style={styles.heroStatVal}>%{steam.reviews.positivePercent}</Text>
-            </View>
+            {isDemo ? (
+              <>
+                <View style={styles.heroStatItem}>
+                  <Text style={styles.heroStatLabel}>Demo Lisansı</Text>
+                  <Text style={[styles.heroStatVal, { color: COLORS.accent }]}>
+                    {steam?.demoStats?.totalDownloads?.toLocaleString() ?? '0'}
+                  </Text>
+                </View>
+                <View style={styles.heroDivider} />
+                <View style={styles.heroStatItem}>
+                  <Text style={styles.heroStatLabel}>Tekil Oyuncu</Text>
+                  <Text style={styles.heroStatVal}>{steam?.demoStats?.uniqueUsers ?? 0}</Text>
+                </View>
+                <View style={styles.heroDivider} />
+                <View style={styles.heroStatItem}>
+                  <Text style={styles.heroStatLabel}>Medyan Süre</Text>
+                  <Text style={styles.heroStatVal}>{steam?.demoStats?.avgDemoPlayMinutes ?? 0} dk</Text>
+                </View>
+              </>
+            ) : isPlaytest ? (
+              <>
+                <View style={styles.heroStatItem}>
+                  <Text style={styles.heroStatLabel}>Test Paketi</Text>
+                  <Text style={[styles.heroStatVal, { color: COLORS.accent }]}>
+                    Paket 1493940
+                  </Text>
+                </View>
+                <View style={styles.heroDivider} />
+                <View style={styles.heroStatItem}>
+                  <Text style={styles.heroStatLabel}>Tekil Testçi</Text>
+                  <Text style={styles.heroStatVal}>
+                    {activeGame.steamworksStats?.lifetimeUniqueUsers ?? 0}
+                  </Text>
+                </View>
+                <View style={styles.heroDivider} />
+                <View style={styles.heroStatItem}>
+                  <Text style={styles.heroStatLabel}>Test Durumu</Text>
+                  <Text style={[styles.heroStatVal, { color: COLORS.accent }]}>Kapalı Beta</Text>
+                </View>
+              </>
+            ) : isUnreleased ? (
+              <>
+                <View style={styles.heroStatItem}>
+                  <Text style={styles.heroStatLabel}>Planlanan Çıkış</Text>
+                  <Text style={[styles.heroStatVal, { color: COLORS.accent }]}>
+                    {activeGame.releaseDateText || 'Şubat 2027'}
+                  </Text>
+                </View>
+                <View style={styles.heroDivider} />
+                <View style={styles.heroStatItem}>
+                  <Text style={styles.heroStatLabel}>Takipçi (Followers)</Text>
+                  <Text style={styles.heroStatVal}>
+                    {steam?.wishlist?.followersCount?.toLocaleString() ?? '0'}
+                  </Text>
+                </View>
+                <View style={styles.heroDivider} />
+                <View style={styles.heroStatItem}>
+                  <Text style={styles.heroStatLabel}>Hedef İlerleme</Text>
+                  <Text style={styles.heroStatVal}>
+                    %{Math.min(100, Math.round(((steam?.wishlist?.total ?? activeGame.totalWishlists ?? 0) / 20000) * 100))}
+                  </Text>
+                </View>
+              </>
+            ) : (
+              <>
+                <View style={styles.heroStatItem}>
+                  <Text style={styles.heroStatLabel}>Anlık CCU</Text>
+                  <Text style={[styles.heroStatVal, { color: COLORS.accent }]}>{steam?.ccu?.current ?? 0}</Text>
+                </View>
+                <View style={styles.heroDivider} />
+                <View style={styles.heroStatItem}>
+                  <Text style={styles.heroStatLabel}>Satılan Adet</Text>
+                  <Text style={styles.heroStatVal}>{steam?.sales?.unitsSold?.toLocaleString() ?? '0'}</Text>
+                </View>
+                <View style={styles.heroDivider} />
+                <View style={styles.heroStatItem}>
+                  <Text style={styles.heroStatLabel}>İncelemeler</Text>
+                  <Text style={styles.heroStatVal}>%{steam?.reviews?.positivePercent ?? 0}</Text>
+                </View>
+              </>
+            )}
           </View>
         </View>
 

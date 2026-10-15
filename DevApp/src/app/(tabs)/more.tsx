@@ -7,14 +7,49 @@ import {
   ScrollView,
   TouchableOpacity,
   Switch,
+  TextInput,
+  ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../constants/theme';
 import HeaderBar from '../../components/HeaderBar';
+import { useGame } from '../../context/GameContext';
+import { testSteamworksApiKey } from '../../services/steamService';
 
 export default function MoreScreen() {
+  const { steamworksApiKey, setSteamworksApiKey, isApiKeyConfigured, activeGame } = useGame();
+  const [apiKeyInput, setApiKeyInput] = useState(steamworksApiKey);
+  const [showKey, setShowKey] = useState(false);
+  const [testingKey, setTestingKey] = useState(false);
+  const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
+  const [showHelp, setShowHelp] = useState(false);
+
   const [alertsEnabled, setAlertsEnabled] = useState(true);
   const [telemetrySync, setTelemetrySync] = useState(true);
+
+  const handleTestAndSaveKey = async () => {
+    if (!apiKeyInput.trim()) {
+      setSteamworksApiKey('');
+      setTestResult({ success: false, message: 'Anahtar temizlendi. Herkese açık mod aktif.' });
+      return;
+    }
+
+    setTestingKey(true);
+    setTestResult(null);
+
+    try {
+      const res = await testSteamworksApiKey(apiKeyInput.trim(), activeGame.steamAppId);
+      setTestResult(res);
+      if (res.success) {
+        setSteamworksApiKey(apiKeyInput.trim());
+      }
+    } catch {
+      setTestResult({ success: false, message: 'Bağlantı hatası oluştu.' });
+    } finally {
+      setTestingKey(false);
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -27,55 +62,157 @@ export default function MoreScreen() {
             <Ionicons name="sparkles" size={20} color={COLORS.accent} />
           </View>
           <View style={{ flex: 1, marginLeft: 12 }}>
-            <Text style={styles.devName}>Romate Games</Text>
-            <Text style={styles.devSub}>Indie Dev Platform • Pro</Text>
+            <Text style={styles.devName}>Tancana Games</Text>
+            <Text style={styles.devSub}>Indie Dev Platform • Pro Geliştirici</Text>
           </View>
           <View style={styles.statusPill}>
             <Text style={styles.statusPillText}>Steamworks</Text>
           </View>
         </View>
 
-        {/* Çoklu Oyun Yönetimi */}
-        <Text style={styles.sectionTitle}>Projeler & Anahtarlar</Text>
+        {/* 1. STEAMWORKS PARTNER WEB API ENTEGRASYONU */}
+        <Text style={styles.sectionTitle}>Steamworks Partner API</Text>
         <View style={styles.card}>
-          <TouchableOpacity style={styles.menuRow}>
-            <Text style={styles.menuLabel}>Yeni Proje Tanımla</Text>
-            <Ionicons name="chevron-forward" size={14} color={COLORS.textMuted} />
-          </TouchableOpacity>
-          <View style={styles.divider} />
-          <TouchableOpacity style={styles.menuRow}>
-            <Text style={styles.menuLabel}>API & Webhook Entegrasyonları</Text>
-            <Ionicons name="chevron-forward" size={14} color={COLORS.textMuted} />
-          </TouchableOpacity>
+          <View style={styles.cardHeaderRow}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Ionicons name="key-outline" size={16} color={COLORS.accent} style={{ marginRight: 6 }} />
+              <Text style={styles.cardTitle}>Partner Web API Key</Text>
+            </View>
+            <View
+              style={[
+                styles.apiBadge,
+                { backgroundColor: isApiKeyConfigured ? COLORS.accentSoft : 'rgba(255,255,255,0.06)' },
+              ]}
+            >
+              <View
+                style={[
+                  styles.apiBadgeDot,
+                  { backgroundColor: isApiKeyConfigured ? COLORS.accent : COLORS.textMuted },
+                ]}
+              />
+              <Text
+                style={[
+                  styles.apiBadgeText,
+                  { color: isApiKeyConfigured ? COLORS.accent : COLORS.textMuted },
+                ]}
+              >
+                {isApiKeyConfigured ? 'BAĞLI (CANLI)' : 'GEREKLİ'}
+              </Text>
+            </View>
+          </View>
+
+          <Text style={styles.apiDesc}>
+            Gerçek Wishlist, günlük ekleme/silme ve satış verilerini Valve'dan canlı çekmek için Steamworks Publisher API anahtarınızı girin:
+          </Text>
+
+          {/* Anahtar Giriş Kutusu */}
+          <View style={styles.keyInputRow}>
+            <TextInput
+              style={styles.keyInput}
+              placeholder="32 karakterlik Partner Web API Key"
+              placeholderTextColor={COLORS.textMuted}
+              value={apiKeyInput}
+              onChangeText={setApiKeyInput}
+              secureTextEntry={!showKey}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <TouchableOpacity style={styles.eyeBtn} onPress={() => setShowKey(!showKey)}>
+              <Ionicons
+                name={showKey ? 'eye-off-outline' : 'eye-outline'}
+                size={18}
+                color={COLORS.textMuted}
+              />
+            </TouchableOpacity>
+          </View>
+
+          {/* Test Sonucu Bildirimi */}
+          {testResult && (
+            <View
+              style={[
+                styles.testFeedbackBox,
+                { backgroundColor: testResult.success ? COLORS.accentSoft : 'rgba(235, 87, 87, 0.1)' },
+              ]}
+            >
+              <Ionicons
+                name={testResult.success ? 'checkmark-circle' : 'alert-circle'}
+                size={14}
+                color={testResult.success ? COLORS.accent : COLORS.danger}
+              />
+              <Text
+                style={[
+                  styles.testFeedbackText,
+                  { color: testResult.success ? COLORS.accent : COLORS.danger },
+                ]}
+              >
+                {testResult.message}
+              </Text>
+            </View>
+          )}
+
+          {/* İşlem Butonları */}
+          <View style={styles.btnRow}>
+            <TouchableOpacity
+              style={styles.helpToggleBtn}
+              onPress={() => setShowHelp(!showHelp)}
+            >
+              <Ionicons name="help-circle-outline" size={14} color={COLORS.ocean} />
+              <Text style={styles.helpToggleText}>Anahtar Nereden Alınır?</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.saveKeyBtn}
+              onPress={handleTestAndSaveKey}
+              disabled={testingKey}
+            >
+              {testingKey ? (
+                <ActivityIndicator size="small" color="#06090E" />
+              ) : (
+                <>
+                  <Ionicons name="checkmark" size={15} color="#06090E" />
+                  <Text style={styles.saveKeyBtnText}>Test Et & Bağla</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+
+          {/* Yardım Rehberi (Açılır Kapanır) */}
+          {showHelp && (
+            <View style={styles.helpBox}>
+              <Text style={styles.helpTitle}>Steamworks API Key Alma Adımları:</Text>
+              <Text style={styles.helpStep}>1. partner.steamgames.com adresine giriş yapın.</Text>
+              <Text style={styles.helpStep}>2. "Users & Permissions" ➔ "Manage Web API Keys" menüsünü açın.</Text>
+              <Text style={styles.helpStep}>3. Stüdyonuz için oluşturulmuş 32 haneli anahtarı kopyalayıp buraya yapıştırın.</Text>
+              <Text style={styles.helpNote}>* Bu anahtar cihazınızda güvenle saklanır ve sadece Valve sunucularına veri sorgusu için kullanılır.</Text>
+            </View>
+          )}
         </View>
 
-        {/* Çökme Raporları */}
+        {/* Kararlılık & Çökme Raporları */}
         <Text style={styles.sectionTitle}>Kararlılık & Çökme</Text>
         <View style={styles.card}>
           <View style={styles.stabilityRow}>
             <Text style={styles.stabilityLabel}>Crash-Free Oranı</Text>
             <Text style={styles.stabilityVal}>%99.4</Text>
           </View>
-
           <View style={styles.divider} />
-
           <View style={styles.crashItem}>
             <View style={styles.crashDot} />
             <View style={{ flex: 1 }}>
               <Text style={styles.crashTitle}>AudioOcclusionManager: NullRef</Text>
-              <Text style={styles.crashSub}>Construction haritasında • 14 oyuncu</Text>
+              <Text style={styles.crashSub}>Construction haritasında • 14 oturum</Text>
             </View>
             <Text style={styles.crashTime}>Dün</Text>
           </View>
         </View>
 
-        {/* Canlı Alarmlar */}
+        {/* Canlı Bildirim & Senkron */}
         <Text style={styles.sectionTitle}>Bildirim & Senkron</Text>
         <View style={styles.card}>
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.switchLabel}>Kritik CCU & Çökme Alarmları</Text>
-              <Text style={styles.switchSub}>Anormal düşüşlerde bildirim al</Text>
+              <Text style={styles.switchSub}>Anormal düşüşlerde anlık bildirim</Text>
             </View>
             <Switch
               value={alertsEnabled}
@@ -84,13 +221,11 @@ export default function MoreScreen() {
               thumbColor={alertsEnabled ? COLORS.accent : COLORS.textMuted}
             />
           </View>
-
           <View style={styles.divider} />
-
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.switchLabel}>Canlı Telemetri Senkronu</Text>
-              <Text style={styles.switchSub}>Google Drive verilerini arka planda güncelle</Text>
+              <Text style={styles.switchLabel}>Google Drive Canlı Senkronu</Text>
+              <Text style={styles.switchSub}>Telemetri maçlarını arka planda tara</Text>
             </View>
             <Switch
               value={telemetrySync}
@@ -102,7 +237,7 @@ export default function MoreScreen() {
         </View>
 
         <View style={styles.footer}>
-          <Text style={styles.footerText}>DevApp Companion • v1.0.0 Pro</Text>
+          <Text style={styles.footerText}>Echophobia DevApp • v1.0.0 Pro</Text>
         </View>
       </ScrollView>
     </View>
@@ -118,38 +253,37 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingTop: 10,
     paddingBottom: 40,
-    gap: 12,
   },
   devCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.bgCard,
-    borderRadius: 18,
     padding: 16,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
-    marginBottom: 4,
+    marginBottom: 16,
   },
   avatar: {
-    width: 40,
-    height: 40,
+    width: 42,
+    height: 42,
     borderRadius: 12,
-    backgroundColor: COLORS.bgCardHover,
+    backgroundColor: COLORS.accentSoft,
     justifyContent: 'center',
     alignItems: 'center',
   },
   devName: {
     color: COLORS.textPrimary,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
   },
   devSub: {
     color: COLORS.textMuted,
     fontSize: 11,
-    marginTop: 1,
+    marginTop: 2,
   },
   statusPill: {
-    backgroundColor: COLORS.accentSoft,
+    backgroundColor: 'rgba(255,255,255,0.06)',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
@@ -162,31 +296,139 @@ const styles = StyleSheet.create({
   sectionTitle: {
     color: COLORS.textSecondary,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    marginBottom: 8,
     marginTop: 6,
+    textTransform: 'uppercase',
   },
   card: {
     backgroundColor: COLORS.bgCard,
-    borderRadius: 18,
+    borderRadius: 16,
     padding: 16,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
+    marginBottom: 16,
   },
-  menuRow: {
+  cardHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 4,
+    marginBottom: 8,
   },
-  menuLabel: {
+  cardTitle: {
     color: COLORS.textPrimary,
-    fontSize: 13,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  apiBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  apiBadgeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 5,
+  },
+  apiBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  apiDesc: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+    lineHeight: 16,
+    marginBottom: 12,
+  },
+  keyInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.bgDark,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    paddingHorizontal: 10,
+    marginBottom: 10,
+  },
+  keyInput: {
+    flex: 1,
+    color: COLORS.textPrimary,
+    fontSize: 12,
+    paddingVertical: 10,
+    fontFamily: 'monospace',
+  },
+  eyeBtn: {
+    padding: 6,
+  },
+  testFeedbackBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 8,
+    borderRadius: 8,
+    marginBottom: 10,
+  },
+  testFeedbackText: {
+    fontSize: 11,
+    marginLeft: 6,
+    flex: 1,
     fontWeight: '500',
   },
-  divider: {
-    height: 1,
-    backgroundColor: COLORS.borderSubtle,
-    marginVertical: 10,
+  btnRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  helpToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  helpToggleText: {
+    color: COLORS.ocean,
+    fontSize: 11,
+    fontWeight: '600',
+    marginLeft: 4,
+  },
+  saveKeyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.accent,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  saveKeyBtnText: {
+    color: '#06090E',
+    fontSize: 12,
+    fontWeight: '700',
+    marginLeft: 4,
+  },
+  helpBox: {
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.borderSubtle,
+  },
+  helpTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: 6,
+  },
+  helpStep: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+    lineHeight: 16,
+    marginBottom: 3,
+  },
+  helpNote: {
+    color: COLORS.textMuted,
+    fontSize: 10,
+    marginTop: 6,
+    fontStyle: 'italic',
   },
   stabilityRow: {
     flexDirection: 'row',
@@ -199,8 +441,13 @@ const styles = StyleSheet.create({
   },
   stabilityVal: {
     color: COLORS.accent,
-    fontSize: 18,
-    fontWeight: '800',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  divider: {
+    height: 1,
+    backgroundColor: COLORS.borderSubtle,
+    marginVertical: 12,
   },
   crashItem: {
     flexDirection: 'row',
@@ -215,18 +462,17 @@ const styles = StyleSheet.create({
   },
   crashTitle: {
     color: COLORS.textPrimary,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
   },
   crashSub: {
     color: COLORS.textMuted,
-    fontSize: 10,
+    fontSize: 11,
     marginTop: 2,
   },
   crashTime: {
     color: COLORS.textMuted,
-    fontSize: 10,
-    marginLeft: 8,
+    fontSize: 11,
   },
   switchRow: {
     flexDirection: 'row',
@@ -245,7 +491,7 @@ const styles = StyleSheet.create({
   },
   footer: {
     alignItems: 'center',
-    marginTop: 10,
+    paddingVertical: 14,
   },
   footerText: {
     color: COLORS.textMuted,

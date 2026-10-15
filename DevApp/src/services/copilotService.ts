@@ -1,5 +1,4 @@
-// src/services/copilotService.ts
-import { ECHOPHOBIA_STEAM_METRICS } from './steamService';
+import { ECHOPHOBIA_STEAM_METRICS, SteamMetrics } from './steamService';
 import { FALLBACK_TELEMETRY_STATS } from './telemetryService';
 
 export interface ChatMessage {
@@ -11,13 +10,14 @@ export interface ChatMessage {
   actions?: { label: string; actionId: string }[];
 }
 
-export function generateCopilotResponse(query: string): ChatMessage {
+export function generateCopilotResponse(query: string, currentMetrics?: SteamMetrics): ChatMessage {
   const q = query.toLowerCase().trim();
   const timeStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  const metrics = currentMetrics || ECHOPHOBIA_STEAM_METRICS;
 
   // 1. Steam Wishlist
   if (q.includes('wishlist') || q.includes('istek') || q.includes('hedef')) {
-    const wl = ECHOPHOBIA_STEAM_METRICS.wishlist;
+    const wl = metrics.wishlist;
     return {
       id: `msg-${Date.now()}`,
       sender: 'copilot',
@@ -29,11 +29,13 @@ export function generateCopilotResponse(query: string): ChatMessage {
 
   // 2. Steam Gelir & Satış
   if (q.includes('satış') || q.includes('gelir') || q.includes('revenue') || q.includes('para') || q.includes('kazanç')) {
-    const sales = ECHOPHOBIA_STEAM_METRICS.sales;
+    const sales = metrics.sales;
     return {
       id: `msg-${Date.now()}`,
       sender: 'copilot',
-      text: `💰 **Finansal Performans & Satış:**\n• Toplam Satış Adedi: **${sales.unitsSold.toLocaleString()} kopya**\n• Brüt Gelir: **$${sales.grossRevenueUSD.toLocaleString()}**\n• Net Tahmini Hakediş (Vergi & Steam sonrası): **$${sales.netRevenueUSD.toLocaleString()}**\n• İade Oranı: **%${sales.refundRate}** (Sektör ortalaması %8-10, gayet sağlıklı!)\n• Ortalama Oynama Süresi: **${sales.averagePlaytimeHours} saat**`,
+      text: sales.unitsSold > 0
+        ? `💰 **Finansal Performans & Satış:**\n• Toplam Satış Adedi: **${sales.unitsSold.toLocaleString()} kopya**\n• Brüt Gelir: **$${sales.grossRevenueUSD.toLocaleString()}**\n• Net Tahmini Hakediş (Vergi & Steam sonrası): **$${sales.netRevenueUSD.toLocaleString()}**\n• İade Oranı: **%${sales.refundRate}**\n• Ortalama Oynama Süresi: **${sales.averagePlaytimeHours} saat**`
+        : `💰 **Finansal Performans & Satış:**\n• Oyun şu anda çıkış öncesi (unreleased) aşamasında olduğu için ticari satış henüz başlamamıştır.\n• Toplam Satış: **0 kopya**\n• Brüt & Net Gelir: **$0.00**\n• İade: **0**\n\n💡 *Not: Gelir potansiyeli ${metrics.wishlist.total} adet birikmiş istek listesi (wishlist) ve demo ilgisi üzerinden lansmanda realize olacaktır.*`,
       timestamp: timeStr,
       badge: 'Finance',
     };
@@ -41,7 +43,7 @@ export function generateCopilotResponse(query: string): ChatMessage {
 
   // 3. Anlık Oyuncu (CCU)
   if (q.includes('ccu') || q.includes('oyuncu') || q.includes('anlık') || q.includes('online')) {
-    const ccu = ECHOPHOBIA_STEAM_METRICS.ccu;
+    const ccu = metrics.ccu;
     return {
       id: `msg-${Date.now()}`,
       sender: 'copilot',

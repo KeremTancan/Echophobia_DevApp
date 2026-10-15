@@ -1,5 +1,4 @@
-// src/app/(tabs)/copilot.tsx
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -14,6 +13,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../constants/theme';
 import HeaderBar from '../../components/HeaderBar';
 import { ChatMessage, generateCopilotResponse } from '../../services/copilotService';
+import { fetchSteamMetrics, SteamMetrics } from '../../services/steamService';
+import { useGame } from '../../context/GameContext';
 
 const INITIAL_MESSAGES: ChatMessage[] = [
   {
@@ -32,10 +33,16 @@ const SUGGESTIONS = [
 ];
 
 export default function CopilotScreen() {
+  const { activeGame, steamworksApiKey } = useGame();
+  const [metrics, setMetrics] = useState<SteamMetrics | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>(INITIAL_MESSAGES);
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const scrollViewRef = useRef<ScrollView>(null);
+
+  useEffect(() => {
+    fetchSteamMetrics(activeGame, steamworksApiKey).then(setMetrics).catch(() => {});
+  }, [activeGame.id, activeGame.steamAppId, steamworksApiKey]);
 
   const sendMessage = (textToSend?: string) => {
     const text = textToSend || inputText;
@@ -53,7 +60,7 @@ export default function CopilotScreen() {
     setIsTyping(true);
 
     setTimeout(() => {
-      const response = generateCopilotResponse(text);
+      const response = generateCopilotResponse(text, metrics || undefined);
       setMessages((prev) => [...prev, response]);
       setIsTyping(false);
       scrollViewRef.current?.scrollToEnd({ animated: true });
