@@ -22,7 +22,7 @@ export default function TabLayout() {
           title: 'Genel Bakış',
           tabBarIcon: ({ color, focused }) => (
             <View style={[styles.iconWrapper, focused && styles.iconActive]}>
-              <Ionicons name={focused ? 'grid' : 'grid-outline'} size={20} color={color} />
+              <Ionicons name={focused ? 'grid' : 'grid-outline'} size={20} color={typeof color === 'string' ? color : COLORS.textMuted} />
             </View>
           ),
         }}
@@ -33,7 +33,7 @@ export default function TabLayout() {
           title: 'Steam',
           tabBarIcon: ({ color, focused }) => (
             <View style={[styles.iconWrapper, focused && styles.iconActive]}>
-              <Ionicons name={focused ? 'logo-steam' : 'logo-steam'} size={20} color={color} />
+              <Ionicons name="logo-steam" size={20} color={typeof color === 'string' ? color : COLORS.textMuted} />
             </View>
           ),
         }}
@@ -44,7 +44,7 @@ export default function TabLayout() {
           title: 'Telemetri',
           tabBarIcon: ({ color, focused }) => (
             <View style={[styles.iconWrapper, focused && styles.iconActive]}>
-              <Ionicons name={focused ? 'pulse' : 'pulse-outline'} size={20} color={color} />
+              <Ionicons name={focused ? 'pulse' : 'pulse-outline'} size={20} color={typeof color === 'string' ? color : COLORS.textMuted} />
             </View>
           ),
         }}
@@ -55,7 +55,7 @@ export default function TabLayout() {
           title: 'AI Copilot',
           tabBarIcon: ({ color, focused }) => (
             <View style={[styles.iconWrapper, focused && styles.iconActive]}>
-              <Ionicons name={focused ? 'chatbubble-ellipses' : 'chatbubble-ellipses-outline'} size={20} color={color} />
+              <Ionicons name={focused ? 'chatbubble-ellipses' : 'chatbubble-ellipses-outline'} size={20} color={typeof color === 'string' ? color : COLORS.textMuted} />
             </View>
           ),
         }}
@@ -66,7 +66,7 @@ export default function TabLayout() {
           title: 'Araçlar',
           tabBarIcon: ({ color, focused }) => (
             <View style={[styles.iconWrapper, focused && styles.iconActive]}>
-              <Ionicons name={focused ? 'options' : 'options-outline'} size={20} color={color} />
+              <Ionicons name={focused ? 'options' : 'options-outline'} size={20} color={typeof color === 'string' ? color : COLORS.textMuted} />
             </View>
           ),
         }}

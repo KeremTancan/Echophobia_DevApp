@@ -10,18 +10,26 @@ import {
   TextInput,
   ActivityIndicator,
   Alert,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { COLORS } from '../../constants/theme';
 import HeaderBar from '../../components/HeaderBar';
 import { useGame } from '../../context/GameContext';
+import { useAuth } from '../../context/AuthContext';
+import { useDevTasks } from '../../hooks/useDevTasks';
 import { testSteamworksApiKey } from '../../services/steamService';
 
 export default function MoreScreen() {
   const { steamworksApiKey, setSteamworksApiKey, isApiKeyConfigured, activeGame } = useGame();
+  const { user, logout, refreshSteamProfile } = useAuth();
+  const { stats: taskStats } = useDevTasks();
+
   const [apiKeyInput, setApiKeyInput] = useState(steamworksApiKey);
   const [showKey, setShowKey] = useState(false);
   const [testingKey, setTestingKey] = useState(false);
+  const [refreshingProfile, setRefreshingProfile] = useState(false);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [showHelp, setShowHelp] = useState(false);
 
@@ -51,23 +59,125 @@ export default function MoreScreen() {
     }
   };
 
+  const handleRefreshProfile = async () => {
+    setRefreshingProfile(true);
+    try {
+      await refreshSteamProfile(steamworksApiKey);
+    } finally {
+      setRefreshingProfile(false);
+    }
+  };
+
+  const handleLogout = () => {
+    Alert.alert(
+      'Steam Oturumunu Kapat',
+      `${user?.personaName || 'Geliştirici'} hesabından çıkış yapmak istiyor musunuz?`,
+      [
+        { text: 'Vazgeç', style: 'cancel' },
+        {
+          text: 'Çıkış Yap',
+          style: 'destructive',
+          onPress: async () => {
+            await logout();
+            router.replace('/login');
+          },
+        },
+      ]
+    );
+  };
+
+  const onlineDotColor =
+    user?.onlineState === 'in-game'
+      ? '#90ba3c'
+      : user?.onlineState === 'online'
+      ? COLORS.accent
+      : COLORS.textMuted;
+
   return (
     <View style={styles.container}>
       <HeaderBar />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        {/* Stüdyo & Profil */}
+        {/* Gerçek Steam Geliştirici Profili */}
         <View style={styles.devCard}>
-          <View style={styles.avatar}>
-            <Ionicons name="sparkles" size={20} color={COLORS.accent} />
+          <View style={styles.avatarWrap}>
+            {user?.avatarUrl ? (
+              <Image source={{ uri: user.avatarUrl }} style={styles.steamAvatar} />
+            ) : (
+              <View style={styles.avatar}>
+                <Ionicons name="logo-steam" size={22} color={COLORS.accent} />
+              </View>
+            )}
+            <View style={[styles.onlineDot, { backgroundColor: onlineDotColor }]} />
           </View>
+
           <View style={{ flex: 1, marginLeft: 12 }}>
-            <Text style={styles.devName}>Tancana Games</Text>
-            <Text style={styles.devSub}>Indie Dev Platform • Pro Geliştirici</Text>
+            <Text style={styles.devName} numberOfLines={1}>
+              {user?.personaName || 'Steam Geliştirici'}
+            </Text>
+            <Text style={styles.devSub} numberOfLines={1}>
+              SteamID64: {user?.steamId64 || '—'}
+            </Text>
+            {!!user?.memberSince && (
+              <Text style={styles.devMeta}>Steam Üyeliği: {user.memberSince}</Text>
+            )}
           </View>
-          <View style={styles.statusPill}>
-            <Text style={styles.statusPillText}>Steamworks</Text>
-          </View>
+
+          <TouchableOpacity
+            style={styles.profileActionBtn}
+            onPress={handleRefreshProfile}
+            disabled={refreshingProfile}
+          >
+            {refreshingProfile ? (
+              <ActivityIndicator size="small" color={COLORS.accent} />
+            ) : (
+              <Ionicons name="refresh-outline" size={16} color={COLORS.accent} />
+            )}
+          </TouchableOpacity>
+        </View>
+
+        {/* Steam Oturumu Çıkış Butonu */}
+        <TouchableOpacity style={styles.logoutBtnFull} onPress={handleLogout}>
+          <Ionicons name="log-out-outline" size={15} color={COLORS.danger} />
+          <Text style={styles.logoutBtnText}>Steam Oturumunu Kapat (Çıkış Yap)</Text>
+        </TouchableOpacity>
+
+        {/* GELİŞTİRİCİ MODÜLLERİ (CRUD & ANALİZ GRAFİKLERİ) */}
+        <Text style={styles.sectionTitle}>Geliştirici Araçları & Analiz</Text>
+        <View style={styles.moduleRow}>
+          <TouchableOpacity
+            style={styles.moduleCard}
+            activeOpacity={0.8}
+            onPress={() => router.push('/tasks')}
+          >
+            <View style={styles.moduleIconBox}>
+              <Ionicons name="checkbox-outline" size={20} color={COLORS.accent} />
+            </View>
+            <Text style={styles.moduleTitle}>Görev & Bug Takibi</Text>
+            <Text style={styles.moduleSub}>
+              {taskStats.open + taskStats.inProgress} aktif • {taskStats.done} çözüldü
+            </Text>
+            <View style={styles.moduleLinkRow}>
+              <Text style={styles.moduleLinkText}>CRUD Panelini Aç</Text>
+              <Ionicons name="chevron-forward" size={14} color={COLORS.accent} />
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.moduleCard}
+            activeOpacity={0.8}
+            onPress={() => router.push('/analytics')}
+          >
+            <View style={[styles.moduleIconBox, { backgroundColor: COLORS.oceanSoft }]}>
+              <Ionicons name="bar-chart-outline" size={20} color={COLORS.ocean} />
+            </View>
+            <Text style={styles.moduleTitle}>Analiz Grafikleri</Text>
+            <Text style={styles.moduleSub}>Harita, Wishlist & Görev</Text>
+            <View style={styles.moduleLinkRow}>
+              <Text style={[styles.moduleLinkText, { color: COLORS.ocean }]}>Grafikleri Gör</Text>
+              <Ionicons name="chevron-forward" size={14} color={COLORS.ocean} />
+            </View>
+          </TouchableOpacity>
         </View>
 
         {/* 1. STEAMWORKS PARTNER WEB API ENTEGRASYONU */}
@@ -102,10 +212,9 @@ export default function MoreScreen() {
           </View>
 
           <Text style={styles.apiDesc}>
-            Gerçek Wishlist, günlük ekleme/silme ve satış verilerini Valve'dan canlı çekmek için Steamworks Publisher API anahtarınızı girin:
+            Gerçek Wishlist, günlük ekleme/silme ve satış verilerini Valve&apos;dan canlı çekmek için Steamworks Publisher API anahtarınızı girin:
           </Text>
 
-          {/* Anahtar Giriş Kutusu */}
           <View style={styles.keyInputRow}>
             <TextInput
               style={styles.keyInput}
@@ -126,7 +235,6 @@ export default function MoreScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Test Sonucu Bildirimi */}
           {testResult && (
             <View
               style={[
@@ -150,7 +258,6 @@ export default function MoreScreen() {
             </View>
           )}
 
-          {/* İşlem Butonları */}
           <View style={styles.btnRow}>
             <TouchableOpacity
               style={styles.helpToggleBtn}
@@ -176,34 +283,15 @@ export default function MoreScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Yardım Rehberi (Açılır Kapanır) */}
           {showHelp && (
             <View style={styles.helpBox}>
               <Text style={styles.helpTitle}>Steamworks API Key Alma Adımları:</Text>
               <Text style={styles.helpStep}>1. partner.steamgames.com adresine giriş yapın.</Text>
-              <Text style={styles.helpStep}>2. "Users & Permissions" ➔ "Manage Web API Keys" menüsünü açın.</Text>
+              <Text style={styles.helpStep}>2. &quot;Users &amp; Permissions&quot; ➔ &quot;Manage Web API Keys&quot; menüsünü açın.</Text>
               <Text style={styles.helpStep}>3. Stüdyonuz için oluşturulmuş 32 haneli anahtarı kopyalayıp buraya yapıştırın.</Text>
               <Text style={styles.helpNote}>* Bu anahtar cihazınızda güvenle saklanır ve sadece Valve sunucularına veri sorgusu için kullanılır.</Text>
             </View>
           )}
-        </View>
-
-        {/* Kararlılık & Çökme Raporları */}
-        <Text style={styles.sectionTitle}>Kararlılık & Çökme</Text>
-        <View style={styles.card}>
-          <View style={styles.stabilityRow}>
-            <Text style={styles.stabilityLabel}>Crash-Free Oranı</Text>
-            <Text style={styles.stabilityVal}>%99.4</Text>
-          </View>
-          <View style={styles.divider} />
-          <View style={styles.crashItem}>
-            <View style={styles.crashDot} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.crashTitle}>AudioOcclusionManager: NullRef</Text>
-              <Text style={styles.crashSub}>Construction haritasında • 14 oturum</Text>
-            </View>
-            <Text style={styles.crashTime}>Dün</Text>
-          </View>
         </View>
 
         {/* Canlı Bildirim & Senkron */}
@@ -262,15 +350,35 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
-    marginBottom: 16,
+    marginBottom: 10,
+  },
+  avatarWrap: {
+    position: 'relative',
+  },
+  steamAvatar: {
+    width: 46,
+    height: 46,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: COLORS.accent,
   },
   avatar: {
-    width: 42,
-    height: 42,
+    width: 46,
+    height: 46,
     borderRadius: 12,
     backgroundColor: COLORS.accentSoft,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  onlineDot: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: COLORS.bgCard,
   },
   devName: {
     color: COLORS.textPrimary,
@@ -282,15 +390,79 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 2,
   },
-  statusPill: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  statusPillText: {
-    color: COLORS.accent,
+  devMeta: {
+    color: COLORS.textSecondary,
     fontSize: 10,
+    marginTop: 2,
+  },
+  profileActionBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: COLORS.bgCardSubtle,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  logoutBtnFull: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(235, 87, 87, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(235, 87, 87, 0.3)',
+    paddingVertical: 10,
+    borderRadius: 10,
+    marginBottom: 18,
+  },
+  logoutBtnText: {
+    color: COLORS.danger,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  moduleRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 16,
+  },
+  moduleCard: {
+    flex: 1,
+    backgroundColor: COLORS.bgCard,
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+  },
+  moduleIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: COLORS.accentSoft,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  moduleTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  moduleSub: {
+    color: COLORS.textMuted,
+    fontSize: 11,
+    marginTop: 2,
+    marginBottom: 10,
+  },
+  moduleLinkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  moduleLinkText: {
+    color: COLORS.accent,
+    fontSize: 11,
     fontWeight: '700',
   },
   sectionTitle: {
@@ -430,49 +602,10 @@ const styles = StyleSheet.create({
     marginTop: 6,
     fontStyle: 'italic',
   },
-  stabilityRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  stabilityLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-  },
-  stabilityVal: {
-    color: COLORS.accent,
-    fontSize: 16,
-    fontWeight: '700',
-  },
   divider: {
     height: 1,
     backgroundColor: COLORS.borderSubtle,
     marginVertical: 12,
-  },
-  crashItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  crashDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: COLORS.danger,
-    marginRight: 10,
-  },
-  crashTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  crashSub: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-    marginTop: 2,
-  },
-  crashTime: {
-    color: COLORS.textMuted,
-    fontSize: 11,
   },
   switchRow: {
     flexDirection: 'row',

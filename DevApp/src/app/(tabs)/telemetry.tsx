@@ -1,21 +1,23 @@
 // src/app/(tabs)/telemetry.tsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
+  FlatList,
   TouchableOpacity,
   RefreshControl,
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { COLORS } from '../../constants/theme';
 import HeaderBar from '../../components/HeaderBar';
 import {
   fetchLiveGameTelemetry,
   syncIncrementalTelemetry,
   GameTelemetryStats,
+  MatchSummary,
 } from '../../services/telemetryService';
 
 export default function TelemetryScreen() {
@@ -25,18 +27,17 @@ export default function TelemetryScreen() {
   const [syncing, setSyncing] = useState(false);
   const [syncBanner, setSyncBanner] = useState<string | null>(null);
 
-  // İlk açılışta yerel önbellekten anında yükle (0ms gecikme)
   useEffect(() => {
-    loadCachedStats();
+    let active = true;
+    fetchLiveGameTelemetry().then((data) => {
+      if (active) setStats(data);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const loadCachedStats = async () => {
-    const data = await fetchLiveGameTelemetry();
-    setStats(data);
-  };
-
-  // Artımlı (Delta) Canlı Senkronizasyon
-  const handleIncrementalSync = async () => {
+  const handleIncrementalSync = useCallback(async () => {
     setSyncing(true);
     setSyncBanner('Google Drive taranıyor...');
     try {
@@ -44,80 +45,106 @@ export default function TelemetryScreen() {
       setStats(result.stats);
       setSyncBanner(result.message);
       setTimeout(() => setSyncBanner(null), 4000);
-    } catch (e) {
+    } catch {
       setSyncBanner('Senkronizasyon tamamlandı (Önbellek güncel).');
       setTimeout(() => setSyncBanner(null), 3000);
     } finally {
       setSyncing(false);
       setRefreshing(false);
     }
-  };
+  }, []);
 
-  const onPullRefresh = () => {
+  const onPullRefresh = useCallback(() => {
     setRefreshing(true);
     handleIncrementalSync();
-  };
+  }, [handleIncrementalSync]);
 
-  if (!stats) {
+  const filteredMatches = useMemo(() => {
+    if (!stats) return [];
+    return stats.recentMatches.filter((m) => {
+      if (filter === 'hunter') return m.result === 'HUNTER_VICTORY';
+      if (filter === 'runner') return m.result === 'RUNNERS_ESCAPED';
+      return true;
+    });
+  }, [stats, filter]);
+
+  const renderMatchItem = useCallback(({ item: m }: { item: MatchSummary }) => {
+    const isHunter = m.result === 'HUNTER_VICTORY';
     return (
-      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator color={COLORS.accent} size="small" />
-        <Text style={{ color: COLORS.textMuted, fontSize: 12, marginTop: 10 }}>
-          Telemetri verisi hazırlanıyor...
-        </Text>
-      </View>
-    );
-  }
-
-  const filteredMatches = stats.recentMatches.filter((m) => {
-    if (filter === 'hunter') return m.result === 'HUNTER_VICTORY';
-    if (filter === 'runner') return m.result === 'RUNNERS_ESCAPED';
-    return true;
-  });
-
-  return (
-    <View style={styles.container}>
-      <HeaderBar />
-
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onPullRefresh}
-            tintColor={COLORS.accent}
-          />
-        }
+      <TouchableOpacity
+        style={styles.matchCard}
+        activeOpacity={0.8}
+        onPress={() => router.push({ pathname: '/match/[id]', params: { id: m.id } })}
       >
-        {/* Başlık ve Artımlı Senkronizasyon Durumu */}
+        <View style={styles.matchTopRow}>
+          <View style={styles.statusPill}>
+            <View
+              style={[
+                styles.statusDot,
+                { backgroundColor: isHunter ? COLORS.danger : COLORS.accent },
+              ]}
+            />
+            <Text style={styles.statusLabel}>{isHunter ? 'Hunter Zaferi' : 'Runners Kaçtı'}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Text style={styles.timeLabel}>{m.timestamp} • {m.durationFormatted}</Text>
+            <Ionicons name="chevron-forward" size={14} color={COLORS.textMuted} />
+          </View>
+        </View>
+
+        <Text style={styles.nlpTitleText}>{m.nlpTitle}</Text>
+        <Text style={styles.nlpBodyText}>{m.nlpSummary}</Text>
+
+        <View style={styles.matchInlineStats}>
+          <Text style={styles.inlineStatText}>
+            {m.mapName} • {m.batteriesPlaced}/{m.totalBatteries} Batarya • {m.downedCount} Düşürme • {m.revivesCount} Kurtarma
+          </Text>
+        </View>
+      </TouchableOpacity>
+    );
+  }, []);
+
+  const listHeader = useMemo(() => {
+    if (!stats) return undefined;
+    return (
+      <View style={{ gap: 14, marginBottom: 14 }}>
+        {/* Başlık ve Aksiyon Butonları */}
         <View style={styles.headerRow}>
-          <View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.title}>Telemetri Motoru</Text>
             <Text style={styles.subtitle}>
               {stats.totalMatches} Maç • {stats.totalSessions} Oturum Kaydı
             </Text>
           </View>
 
-          {/* Canlı Çek / Senkron Butonu */}
-          <TouchableOpacity
-            style={styles.syncBtn}
-            activeOpacity={0.7}
-            disabled={syncing}
-            onPress={handleIncrementalSync}
-          >
-            {syncing ? (
-              <ActivityIndicator size="small" color={COLORS.accent} style={{ transform: [{ scale: 0.7 }] }} />
-            ) : (
-              <Ionicons name="cloud-download-outline" size={14} color={COLORS.accent} />
-            )}
-            <Text style={styles.syncBtnText}>
-              {syncing ? 'Taranıyor' : 'Canlı Çek'}
-            </Text>
-          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={styles.chartBtn}
+              activeOpacity={0.75}
+              onPress={() => router.push('/analytics')}
+            >
+              <Ionicons name="bar-chart-outline" size={14} color={COLORS.ocean} />
+              <Text style={styles.chartBtnText}>Grafikler</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.syncBtn}
+              activeOpacity={0.7}
+              disabled={syncing}
+              onPress={handleIncrementalSync}
+            >
+              {syncing ? (
+                <ActivityIndicator size="small" color={COLORS.accent} style={{ transform: [{ scale: 0.7 }] }} />
+              ) : (
+                <Ionicons name="cloud-download-outline" size={14} color={COLORS.accent} />
+              )}
+              <Text style={styles.syncBtnText}>
+                {syncing ? 'Taranıyor' : 'Canlı Çek'}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
-        {/* Bilgilendirici Soft Senkron Bildirimi (Yalnızca yeni durum olduğunda) */}
         {syncBanner && (
           <View style={styles.syncToast}>
             <Ionicons name="checkmark-circle-outline" size={14} color={COLORS.accent} />
@@ -125,7 +152,7 @@ export default function TelemetryScreen() {
           </View>
         )}
 
-        {/* Soft Denge Kartı */}
+        {/* Rol Dengesi Kartı */}
         <View style={styles.card}>
           <View style={styles.cardHeaderRow}>
             <Text style={styles.cardTitle}>Rol Dengesi</Text>
@@ -154,7 +181,7 @@ export default function TelemetryScreen() {
           </View>
         </View>
 
-        {/* Sade Harita Karşılaştırması */}
+        {/* Harita Karşılaştırması */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Harita Kazanma Oranları</Text>
           {stats.maps.map((map) => (
@@ -170,7 +197,7 @@ export default function TelemetryScreen() {
           ))}
         </View>
 
-        {/* Filtre ve Karşılaşma Listesi */}
+        {/* Filtre Başlığı */}
         <View style={styles.listHeaderRow}>
           <Text style={styles.sectionHeading}>Karşılaşmalar & NLP Özetleri</Text>
           <View style={styles.pillGroup}>
@@ -187,36 +214,48 @@ export default function TelemetryScreen() {
             ))}
           </View>
         </View>
+      </View>
+    );
+  }, [stats, syncing, syncBanner, filter, handleIncrementalSync]);
 
-        {filteredMatches.map((m) => {
-          const isHunter = m.result === 'HUNTER_VICTORY';
-          return (
-            <View key={m.id} style={styles.matchCard}>
-              <View style={styles.matchTopRow}>
-                <View style={styles.statusPill}>
-                  <View
-                    style={[
-                      styles.statusDot,
-                      { backgroundColor: isHunter ? COLORS.danger : COLORS.accent },
-                    ]}
-                  />
-                  <Text style={styles.statusLabel}>{isHunter ? 'Hunter Zaferi' : 'Runners Kaçtı'}</Text>
-                </View>
-                <Text style={styles.timeLabel}>{m.timestamp} • {m.durationFormatted}</Text>
-              </View>
+  if (!stats) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator color={COLORS.accent} size="small" />
+        <Text style={{ color: COLORS.textMuted, fontSize: 12, marginTop: 10 }}>
+          Telemetri verisi hazırlanıyor...
+        </Text>
+      </View>
+    );
+  }
 
-              <Text style={styles.nlpTitleText}>{m.nlpTitle}</Text>
-              <Text style={styles.nlpBodyText}>{m.nlpSummary}</Text>
+  return (
+    <View style={styles.container}>
+      <HeaderBar />
 
-              <View style={styles.matchInlineStats}>
-                <Text style={styles.inlineStatText}>
-                  {m.mapName} • {m.batteriesPlaced}/{m.totalBatteries} Batarya • {m.downedCount} Düşürme • {m.revivesCount} Kurtarma
-                </Text>
-              </View>
-            </View>
-          );
-        })}
-      </ScrollView>
+      <FlatList
+        data={filteredMatches}
+        keyExtractor={(item) => item.id}
+        renderItem={renderMatchItem}
+        ListHeaderComponent={listHeader}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onPullRefresh}
+            tintColor={COLORS.accent}
+          />
+        }
+        ListEmptyComponent={
+          <View style={styles.emptyCard}>
+            <Ionicons name="pulse-outline" size={28} color={COLORS.textMuted} />
+            <Text style={styles.emptyTitle}>Seçili Filtrede Karşılaşma Yok</Text>
+            <Text style={styles.emptySub}>Farklı bir rol filtresi seçin veya verileri yenileyin.</Text>
+          </View>
+        }
+      />
     </View>
   );
 }
@@ -230,13 +269,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingTop: 10,
     paddingBottom: 40,
-    gap: 14,
   },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 2,
+    gap: 8,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   title: {
     color: COLORS.textPrimary,
@@ -247,6 +291,22 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     fontSize: 11,
     marginTop: 1,
+  },
+  chartBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.oceanSoft,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(13, 140, 179, 0.3)',
+  },
+  chartBtnText: {
+    color: COLORS.ocean,
+    fontSize: 11,
+    fontWeight: '600',
+    marginLeft: 4,
   },
   syncBtn: {
     flexDirection: 'row',
@@ -445,5 +505,25 @@ const styles = StyleSheet.create({
   inlineStatText: {
     color: COLORS.textMuted,
     fontSize: 11,
+  },
+  emptyCard: {
+    backgroundColor: COLORS.bgCard,
+    borderRadius: 16,
+    padding: 28,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+  },
+  emptyTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 14,
+    fontWeight: '700',
+    marginTop: 8,
+  },
+  emptySub: {
+    color: COLORS.textMuted,
+    fontSize: 11.5,
+    marginTop: 4,
+    textAlign: 'center',
   },
 });

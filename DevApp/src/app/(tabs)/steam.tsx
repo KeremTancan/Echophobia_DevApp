@@ -33,7 +33,6 @@ export default function SteamScreen() {
     refreshGameCCU,
     steamworksApiKey,
     isApiKeyConfigured,
-    updateSteamworksStats,
     updateGame,
   } = useGame();
 
@@ -42,23 +41,26 @@ export default function SteamScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
 
-  const loadData = async () => {
-    try {
-      const data = await fetchSteamMetrics(activeGame, steamworksApiKey);
-      setMetrics(data);
-      if (data.wishlist.total > 0 && activeGame.totalWishlists !== data.wishlist.total) {
-        updateGame(activeGame.id, { totalWishlists: data.wishlist.total });
-      }
-    } catch (err) {
-      console.log('Steam load error:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    setLoading(true);
-    loadData();
+    let active = true;
+    fetchSteamMetrics(activeGame, steamworksApiKey)
+      .then((data) => {
+        if (!active) return;
+        setMetrics(data);
+        if (data.wishlist.total > 0 && activeGame.totalWishlists !== data.wishlist.total) {
+          updateGame(activeGame.id, { totalWishlists: data.wishlist.total });
+        }
+      })
+      .catch((err) => {
+        console.log('Steam load error:', err);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeGame.id, activeGame.steamAppId, steamworksApiKey]);
 
   const onRefresh = async () => {
@@ -190,7 +192,7 @@ export default function SteamScreen() {
             <View style={{ flex: 1, marginLeft: 10 }}>
               <Text style={styles.apiPromptTitle}>Steamworks Partner API</Text>
               <Text style={styles.apiPromptText}>
-                Gerçek Wishlist ve Satış verilerinizi Valve'dan canlı çekmek için Web API anahtarınızı bağlayın.
+                Gerçek Wishlist ve Satış verilerinizi Valve&apos;dan canlı çekmek için Web API anahtarınızı bağlayın.
               </Text>
             </View>
             <TouchableOpacity

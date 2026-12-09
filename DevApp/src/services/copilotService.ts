@@ -1,5 +1,8 @@
+// src/services/copilotService.ts
 import { ECHOPHOBIA_STEAM_METRICS, SteamMetrics } from './steamService';
-import { FALLBACK_TELEMETRY_STATS } from './telemetryService';
+import { FALLBACK_TELEMETRY_STATS, GameTelemetryStats } from './telemetryService';
+import { AnalyticsChartSpec } from '../types/models';
+import { COLORS } from '../constants/theme';
 
 export interface ChatMessage {
   id: string;
@@ -7,23 +10,55 @@ export interface ChatMessage {
   text: string;
   timestamp: string;
   badge?: string;
+  chart?: AnalyticsChartSpec;
   actions?: { label: string; actionId: string }[];
 }
 
-export function generateCopilotResponse(query: string, currentMetrics?: SteamMetrics): ChatMessage {
+export function generateCopilotResponse(
+  query: string,
+  currentMetrics?: SteamMetrics,
+  currentTelemetry?: GameTelemetryStats
+): ChatMessage {
   const q = query.toLowerCase().trim();
   const timeStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
   const metrics = currentMetrics || ECHOPHOBIA_STEAM_METRICS;
+  const stats = currentTelemetry || FALLBACK_TELEMETRY_STATS;
 
-  // 1. Steam Wishlist
-  if (q.includes('wishlist') || q.includes('istek') || q.includes('hedef')) {
+  // 1. Steam Wishlist + Anlık Trend / Ülke Grafiği
+  if (q.includes('wishlist') || q.includes('istek') || q.includes('hedef') || q.includes('bölge') || q.includes('ülke')) {
     const wl = metrics.wishlist;
+    const regionChart: AnalyticsChartSpec | undefined =
+      metrics.regions.length > 0
+        ? {
+            type: 'horizontal_bar',
+            title: 'Bölgesel Wishlist Dağılımı (İlk 5)',
+            subtitle: `Toplam ${wl.total.toLocaleString()} wishlist`,
+            items: metrics.regions.slice(0, 5).map((r) => ({
+              label: r.country,
+              value: r.sales,
+              subtitle: `%${r.percent}`,
+              color: COLORS.ocean,
+            })),
+          }
+        : metrics.trendHistory.length > 0
+        ? {
+            type: 'bar',
+            title: '7 Günlük Wishlist Trendi',
+            items: metrics.trendHistory.map((h) => ({
+              label: h.label,
+              value: h.count,
+              color: COLORS.accent,
+            })),
+          }
+        : undefined;
+
     return {
       id: `msg-${Date.now()}`,
       sender: 'copilot',
-      text: `📊 **Steam Wishlist Durumu:**\nŞu anda toplam **${wl.total.toLocaleString()}** istek listeniz bulunuyor.\n\n• Son 24 saat: **+${wl.dailyChange}**\n• Bu hafta: **+${wl.weeklyChange}**\n• Tahmini dönüşüm oranı: **%${wl.conversionRate}**\n\n💡 *Tavsiye: Bir sonraki Steam Next Fest için fragman güncellemesi wishlist ivmesini %30 daha artırabilir.*`,
+      text: `📊 **Steam Wishlist Durumu:**\nŞu anda toplam **${wl.total.toLocaleString()}** istek listeniz bulunuyor.\n\n• Son 24 saat: **+${wl.dailyChange}**\n• Bu hafta: **+${wl.weeklyChange}**\n• Tahmini dönüşüm oranı: **%${wl.conversionRate}**`,
       timestamp: timeStr,
       badge: 'Steam Insights',
+      chart: regionChart,
     };
   }
 
@@ -33,9 +68,10 @@ export function generateCopilotResponse(query: string, currentMetrics?: SteamMet
     return {
       id: `msg-${Date.now()}`,
       sender: 'copilot',
-      text: sales.unitsSold > 0
-        ? `💰 **Finansal Performans & Satış:**\n• Toplam Satış Adedi: **${sales.unitsSold.toLocaleString()} kopya**\n• Brüt Gelir: **$${sales.grossRevenueUSD.toLocaleString()}**\n• Net Tahmini Hakediş (Vergi & Steam sonrası): **$${sales.netRevenueUSD.toLocaleString()}**\n• İade Oranı: **%${sales.refundRate}**\n• Ortalama Oynama Süresi: **${sales.averagePlaytimeHours} saat**`
-        : `💰 **Finansal Performans & Satış:**\n• Oyun şu anda çıkış öncesi (unreleased) aşamasında olduğu için ticari satış henüz başlamamıştır.\n• Toplam Satış: **0 kopya**\n• Brüt & Net Gelir: **$0.00**\n• İade: **0**\n\n💡 *Not: Gelir potansiyeli ${metrics.wishlist.total} adet birikmiş istek listesi (wishlist) ve demo ilgisi üzerinden lansmanda realize olacaktır.*`,
+      text:
+        sales.unitsSold > 0
+          ? `💰 **Finansal Performans & Satış:**\n• Toplam Satış Adedi: **${sales.unitsSold.toLocaleString()} kopya**\n• Brüt Gelir: **$${sales.grossRevenueUSD.toLocaleString()}**\n• Net Tahmini Hakediş: **$${sales.netRevenueUSD.toLocaleString()}**\n• İade Oranı: **%${sales.refundRate}**`
+          : `💰 **Finansal Performans & Satış:**\n• Oyun çıkış öncesi aşamasında olduğu için ticari satış henüz başlamamıştır.\n• Toplam Satış: **0 kopya** • Brüt & Net Gelir: **$0.00**\n• Mevcut birikmiş istek listesi: **${metrics.wishlist.total.toLocaleString()}**`,
       timestamp: timeStr,
       badge: 'Finance',
     };
@@ -47,32 +83,73 @@ export function generateCopilotResponse(query: string, currentMetrics?: SteamMet
     return {
       id: `msg-${Date.now()}`,
       sender: 'copilot',
-      text: `👥 **Anlık Oyuncu (CCU) Analizi:**\n• Şuan Oyunda: **${ccu.current} oyuncu**\n• Son 24 Saat Zirvesi: **${ccu.peak24h} CCU**\n• Tüm Zamanlar Zirvesi: **${ccu.allTimePeak} CCU**\n\n🌍 *En aktif saatler: Avrupa saatiyle 19:00 - 23:00 arası.*`,
+      text: `👥 **Anlık Oyuncu (CCU) Analizi:**\n• Şu an Oyunda: **${ccu.current} oyuncu**\n• Son 24 Saat Zirvesi: **${ccu.peak24h} CCU**\n• Tüm Zamanlar Zirvesi: **${ccu.allTimePeak} CCU**`,
       timestamp: timeStr,
       badge: 'Live CCU',
+      chart: {
+        type: 'bar',
+        title: 'Anlık ve Zirve CCU Karşılaştırması',
+        items: [
+          { label: 'Anlık', value: ccu.current, color: COLORS.accent },
+          { label: '24s Pik', value: ccu.peak24h, color: COLORS.ocean },
+          { label: 'Tüm Zmn', value: ccu.allTimePeak, color: '#f5a623' },
+        ],
+      },
     };
   }
 
-  // 4. Hunter vs Runner Kazanma Oranı / Denge
-  if (q.includes('hunter') || q.includes('runner') || q.includes('denge') || q.includes('win rate') || q.includes('oran')) {
-    const stats = FALLBACK_TELEMETRY_STATS;
+  // 4. Hunter vs Runner Kazanma Oranı / Denge / Grafik
+  if (
+    q.includes('hunter') ||
+    q.includes('runner') ||
+    q.includes('denge') ||
+    q.includes('win rate') ||
+    q.includes('oran') ||
+    q.includes('grafik')
+  ) {
     return {
       id: `msg-${Date.now()}`,
       sender: 'copilot',
-      text: `⚖️ **Oyun Denge Analizi (Telemetry Engine):**\n• Hunter Kazanma Oranı: **%${stats.hunterWinRate}** (${stats.hunterWins} maç)\n• Runner Kazanma Oranı: **%${stats.runnerWinRate}** (${stats.runnerWins} maç)\n• Ortalama Karşılaşma Süresi: **${stats.avgDurationMinutes} dakika**\n\n🔍 **Yorum:** Oyun dengesi 1v3 asimetrik tür için ideal altın oran olan %50/%50 çizgisine çok yakın. Ancak *Construction Site* haritasında Hunter üstünlüğü (%53.8) gözlemleniyor.`,
+      text: `⚖️ **Oyun Denge Analizi (${stats.totalMatches} Maç):**\n• Hunter Kazanma Oranı: **%${stats.hunterWinRate}** (${stats.hunterWins} maç)\n• Runner Kazanma Oranı: **%${stats.runnerWinRate}** (${stats.runnerWins} maç)\n• Ortalama Karşılaşma Süresi: **${stats.avgDurationMinutes} dakika**`,
       timestamp: timeStr,
       badge: 'Game Balance',
+      chart: {
+        type: 'comparison',
+        title: 'Harita Bazlı Hunter vs Runner Dengesi',
+        primaryLabel: 'Hunter Zaferi',
+        secondaryLabel: 'Runner Kaçışı',
+        items: stats.maps.map((m) => ({
+          label: m.name,
+          value: Math.round(m.hunterWinRate),
+          secondaryValue: Math.max(0, 100 - Math.round(m.hunterWinRate)),
+          subtitle: `${m.matches} maç`,
+        })),
+      },
     };
   }
 
   // 5. Haritalar
   if (q.includes('harita') || q.includes('map') || q.includes('construction') || q.includes('lab')) {
+    const mapLines = stats.maps
+      .map((m, idx) => `${idx + 1}. **${m.name}** (${m.matches} Maç) — Hunter: **%${m.hunterWinRate}**`)
+      .join('\n');
+
     return {
       id: `msg-${Date.now()}`,
       sender: 'copilot',
-      text: `🗺️ **Harita Bazlı Metrikler:**\n\n1. **Construction Site** (52 Maç)\n   • Hunter Galibiyeti: %53.8\n   • Dar koridorlar Hunter'ın Echo yeteneğine avantaj sağlıyor.\n\n2. **Underground Lab** (32 Maç)\n   • Runner Galibiyeti: %59.4\n   • Çoklu kaçış rotaları ve batarya yuvalarının ayrık olması Runner'ların ritüeli tamamlamasını kolaylaştırıyor.`,
+      text: `🗺️ **Harita Bazlı Telemetri Özeti:**\n\n${mapLines}`,
       timestamp: timeStr,
       badge: 'Map Telemetry',
+      chart: {
+        type: 'horizontal_bar',
+        title: 'Harita Başına Oynanan Maç Sayısı',
+        items: stats.maps.map((m) => ({
+          label: m.name,
+          value: m.matches,
+          subtitle: `Hunter %${m.hunterWinRate}`,
+          color: m.hunterWinRate > 50 ? COLORS.accent : COLORS.ocean,
+        })),
+      },
     };
   }
 
@@ -80,7 +157,7 @@ export function generateCopilotResponse(query: string, currentMetrics?: SteamMet
   return {
     id: `msg-${Date.now()}`,
     sender: 'copilot',
-    text: `🤖 Selam Geliştirici! Echophobia ve Steam verilerinizi analiz ediyorum.\n\nBana şunları sorabilirsiniz:\n• *"Wishlist durumumuz nasıl?"*\n• *"Hunter kazanma oranı kaç?"*\n• *"Steam satış ve gelir özeti ver"*\n• *"Construction haritasında oyun dengeli mi?"*`,
+    text: `🤖 Echophobia Steam ve telemetri verilerini canlı takip ediyorum.\n\nAnlık grafikli analiz için şunları sorabilirsin:\n• *"Wishlist durumumuz nasıl?"*\n• *"Hunter kazanma oranı grafiği göster"*\n• *"Harita bazlı maç dağılımı"*\n• *"Anlık CCU durumu"*`,
     timestamp: timeStr,
     badge: 'AI Copilot',
   };

@@ -1,5 +1,5 @@
 // src/components/HeaderBar.tsx
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,28 +10,61 @@ import {
   ActivityIndicator,
   Alert,
   ScrollView,
+  FlatList,
   Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../constants/theme';
 import { useGame, GameInfo, GameStatus } from '../context/GameContext';
 import { lookupSteamAppInfo } from '../services/steamService';
 
 export default function HeaderBar() {
-  const { activeGame, allGames, selectGame, addNewGame, deleteGame } = useGame();
+  const insets = useSafeAreaInsets();
+  const { activeGame, allGames, selectGame, addNewGame, updateGame, deleteGame } = useGame();
   const [listModalVisible, setListModalVisible] = useState(false);
   const [addModalVisible, setAddModalVisible] = useState(false);
+  const [editingGameId, setEditingGameId] = useState<string | null>(null);
 
-  // Yeni Oyun Form State
+  // Oyun Ekle / Güncelle Form State
   const [newAppId, setNewAppId] = useState('');
   const [newName, setNewName] = useState('');
   const [newGenre, setNewGenre] = useState('');
   const [newStatus, setNewStatus] = useState<GameStatus>('unreleased');
-  const [newWishlist, setNewWishlist] = useState('0');
   const [headerPreview, setHeaderPreview] = useState<string | null>(null);
   const [releaseDatePreview, setReleaseDatePreview] = useState<string>('');
   const [lookingUp, setLookingUp] = useState(false);
   const [lookupMessage, setLookupMessage] = useState<string | null>(null);
+
+  const resetForm = useCallback(() => {
+    setEditingGameId(null);
+    setNewAppId('');
+    setNewName('');
+    setNewGenre('');
+    setNewStatus('unreleased');
+    setHeaderPreview(null);
+    setReleaseDatePreview('');
+    setLookupMessage(null);
+  }, []);
+
+  const openCreateModal = useCallback(() => {
+    resetForm();
+    setListModalVisible(false);
+    setAddModalVisible(true);
+  }, [resetForm]);
+
+  const openEditModal = useCallback((game: GameInfo) => {
+    setEditingGameId(game.id);
+    setNewAppId(game.steamAppId || '');
+    setNewName(game.name || '');
+    setNewGenre(game.genre || '');
+    setNewStatus(game.status);
+    setHeaderPreview(game.headerImage || null);
+    setReleaseDatePreview(game.releaseDateText || '');
+    setLookupMessage(null);
+    setListModalVisible(false);
+    setAddModalVisible(true);
+  }, []);
 
   // Steam API'den Otomatik Doldur
   const handleSteamLookup = async () => {
@@ -67,34 +100,41 @@ export default function HeaderBar() {
     }
   };
 
-  // Yeni Oyunu Kaydet
+  // Yeni Oyunu Kaydet veya Mevcut Oyunu Güncelle (CRUD: Create / Update)
   const handleSaveGame = () => {
     if (!newName.trim()) {
       Alert.alert('Eksik Bilgi', 'Lütfen oyun adını girin.');
       return;
     }
-    const created = addNewGame({
-      name: newName.trim(),
-      steamAppId: newAppId.trim(),
-      genre: newGenre.trim() || 'Video Oyunu',
-      status: newStatus,
-      isLive: newStatus === 'demo',
-      activePlayersCCU: 0,
-      totalWishlists: parseInt(newWishlist, 10) || 0,
-      headerImage: headerPreview || undefined,
-      releaseDateText: releaseDatePreview || undefined,
-      icon: newStatus === 'demo' ? 'flask' : 'game-controller',
-    });
+
+    if (editingGameId) {
+      updateGame(editingGameId, {
+        name: newName.trim(),
+        steamAppId: newAppId.trim(),
+        genre: newGenre.trim() || 'Video Oyunu',
+        status: newStatus,
+        headerImage: headerPreview || undefined,
+        releaseDateText: releaseDatePreview || undefined,
+        icon: newStatus === 'demo' ? 'flask' : newStatus === 'playtest' ? 'shield-checkmark' : 'game-controller',
+      });
+    } else {
+      addNewGame({
+        name: newName.trim(),
+        steamAppId: newAppId.trim(),
+        genre: newGenre.trim() || 'Video Oyunu',
+        status: newStatus,
+        isLive: newStatus === 'demo',
+        activePlayersCCU: 0,
+        totalWishlists: 0,
+        headerImage: headerPreview || undefined,
+        releaseDateText: releaseDatePreview || undefined,
+        icon: newStatus === 'demo' ? 'flask' : newStatus === 'playtest' ? 'shield-checkmark' : 'game-controller',
+      });
+    }
 
     setAddModalVisible(false);
     setListModalVisible(false);
-    // Formu sıfırla
-    setNewAppId('');
-    setNewName('');
-    setNewGenre('');
-    setNewWishlist('0');
-    setHeaderPreview(null);
-    setLookupMessage(null);
+    resetForm();
   };
 
   // Oyun Silme
@@ -135,7 +175,7 @@ export default function HeaderBar() {
 
   return (
     <>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: Math.max(12, insets.top + 6) }]}>
         {/* Sol: Oyun Seçici */}
         <TouchableOpacity
           style={styles.gamePickerBtn}
@@ -178,33 +218,34 @@ export default function HeaderBar() {
         </View>
       </View>
 
-      {/* 1. OYUN LİSTESİ MODALI */}
+      {/* 1. OYUN LİSTESİ MODALI (FlatList + CRUD: Read / Update / Delete) */}
       <Modal visible={listModalVisible} transparent animationType="fade">
         <TouchableOpacity
           style={styles.modalOverlay}
           activeOpacity={1}
           onPress={() => setListModalVisible(false)}
         >
-          <View style={styles.modalCard}>
+          <View style={styles.modalCard} onStartShouldSetResponder={() => true}>
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalTitle}>Stüdyo & Oyun Seçici</Text>
-                <Text style={styles.modalDesc}>Görüntülemek istediğiniz projeyi seçin:</Text>
+                <Text style={styles.modalDesc}>Projeyi seçin, düzenleyin veya yeni oyun ekleyin:</Text>
               </View>
               <TouchableOpacity onPress={() => setListModalVisible(false)}>
                 <Ionicons name="close" size={20} color={COLORS.textMuted} />
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
-              {allGames.map((game: GameInfo) => {
+            <FlatList
+              data={allGames}
+              keyExtractor={(item) => item.id}
+              style={{ maxHeight: 320 }}
+              showsVerticalScrollIndicator={false}
+              renderItem={({ item: game }) => {
                 const isSelected = game.id === activeGame.id;
                 const badge = getStatusBadge(game.status);
                 return (
-                  <View
-                    key={game.id}
-                    style={[styles.gameItem, isSelected && styles.gameItemActive]}
-                  >
+                  <View style={[styles.gameItem, isSelected && styles.gameItemActive]}>
                     <TouchableOpacity
                       style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}
                       onPress={() => {
@@ -232,8 +273,14 @@ export default function HeaderBar() {
                       </View>
                     </TouchableOpacity>
 
-                    {/* Sağ Kısım: Seçili İşareti ve Silme Butonu */}
-                    <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 8 }}>
+                    {/* Sağ Kısım: Düzenle (Update), Seçili İşareti ve Silme (Delete) */}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 8, gap: 10 }}>
+                      <TouchableOpacity
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        onPress={() => openEditModal(game)}
+                      >
+                        <Ionicons name="create-outline" size={16} color={COLORS.ocean} />
+                      </TouchableOpacity>
                       {isSelected ? (
                         <Ionicons name="checkmark-circle" size={18} color={COLORS.accent} />
                       ) : (
@@ -247,17 +294,11 @@ export default function HeaderBar() {
                     </View>
                   </View>
                 );
-              })}
-            </ScrollView>
+              }}
+            />
 
             {/* Yeni Oyun Ekle Butonu */}
-            <TouchableOpacity
-              style={styles.addNewGameBtn}
-              onPress={() => {
-                setListModalVisible(false);
-                setAddModalVisible(true);
-              }}
-            >
+            <TouchableOpacity style={styles.addNewGameBtn} onPress={openCreateModal}>
               <Ionicons name="add-circle-outline" size={16} color={COLORS.accent} />
               <Text style={styles.addNewGameText}>Yeni Oyun / Demo Tanımla</Text>
             </TouchableOpacity>
@@ -265,13 +306,20 @@ export default function HeaderBar() {
         </TouchableOpacity>
       </Modal>
 
-      {/* 2. YENİ OYUN EKLEME MODALI */}
+      {/* 2. OYUN EKLEME / GÜNCELLEME MODALI (CRUD: Create / Update) */}
       <Modal visible={addModalVisible} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { maxHeight: '90%' }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Yeni Oyun / Demo Ekle</Text>
-              <TouchableOpacity onPress={() => setAddModalVisible(false)}>
+              <Text style={styles.modalTitle}>
+                {editingGameId ? 'Oyun Bilgilerini Güncelle' : 'Yeni Oyun / Demo Ekle'}
+              </Text>
+              <TouchableOpacity
+                onPress={() => {
+                  setAddModalVisible(false);
+                  resetForm();
+                }}
+              >
                 <Ionicons name="close" size={20} color={COLORS.textMuted} />
               </TouchableOpacity>
             </View>
@@ -298,7 +346,7 @@ export default function HeaderBar() {
                   ) : (
                     <>
                       <Ionicons name="cloud-download-outline" size={14} color={COLORS.accent} />
-                      <Text style={styles.lookupBtnText}>Steam'den Getir</Text>
+                      <Text style={styles.lookupBtnText}>Steam&apos;den Getir</Text>
                     </>
                   )}
                 </TouchableOpacity>
@@ -363,25 +411,12 @@ export default function HeaderBar() {
                 ))}
               </View>
 
-              {/* Başlangıç Wishlist Sayısı */}
-              {newStatus !== 'demo' && (
-                <>
-                  <Text style={styles.inputLabel}>Mevcut İstek Listesi (Wishlist)</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Örn: 14250"
-                    placeholderTextColor={COLORS.textMuted}
-                    value={newWishlist}
-                    onChangeText={setNewWishlist}
-                    keyboardType="numeric"
-                  />
-                </>
-              )}
-
               {/* Kaydet Butonu */}
               <TouchableOpacity style={styles.saveBtn} onPress={handleSaveGame}>
                 <Ionicons name="checkmark" size={16} color="#000" />
-                <Text style={styles.saveBtnText}>Projeyi Ekle ve Seç</Text>
+                <Text style={styles.saveBtnText}>
+                  {editingGameId ? 'Değişiklikleri Kaydet' : 'Projeyi Ekle ve Seç'}
+                </Text>
               </TouchableOpacity>
             </ScrollView>
           </View>

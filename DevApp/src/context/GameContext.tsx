@@ -202,6 +202,14 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   const activeGame = allGames.find((g) => g.id === activeGameId) || allGames[0] || INITIAL_GAMES[0];
 
+  const updateGame = (gameId: string, updates: Partial<GameInfo>) => {
+    setAllGames((prev) => {
+      const updated = prev.map((g) => (g.id === gameId ? { ...g, ...updates } : g));
+      AsyncStorage.setItem('@all_games_data', JSON.stringify(updated)).catch(() => {});
+      return updated;
+    });
+  };
+
   // Aktif oyunun CCU'sunu Steam'den çekip güncelleme
   const refreshGameCCU = async (gameId: string) => {
     const target = allGames.find((g) => g.id === gameId);
@@ -222,7 +230,25 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    refreshGameCCU(activeGameId);
+    let active = true;
+    const target = allGames.find((g) => g.id === activeGameId);
+    if (!target || !target.steamAppId) return;
+
+    fetch(
+      `https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=${target.steamAppId}`
+    )
+      .then((resp) => (resp.ok ? resp.json() : null))
+      .then((json) => {
+        if (!active || !json) return;
+        const count = json?.response?.player_count ?? 0;
+        updateGame(activeGameId, { activePlayersCCU: count, isLive: count > 0 || target.status === 'demo' });
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeGameId]);
 
   const selectGame = (gameId: string) => {
@@ -252,11 +278,6 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       setActiveGameId(filtered[0].id);
     }
     return true;
-  };
-
-  const updateGame = (gameId: string, updates: Partial<GameInfo>) => {
-    const updated = allGames.map((g) => (g.id === gameId ? { ...g, ...updates } : g));
-    saveGamesToStorage(updated);
   };
 
   const updateSteamworksStats = (gameId: string, stats: Partial<SteamworksStats>) => {

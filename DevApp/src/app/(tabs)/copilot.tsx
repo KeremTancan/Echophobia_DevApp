@@ -1,8 +1,10 @@
-import React, { useState, useRef, useEffect } from 'react';
+// src/app/(tabs)/copilot.tsx
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
+  FlatList,
   ScrollView,
   TextInput,
   TouchableOpacity,
@@ -10,62 +12,119 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { COLORS } from '../../constants/theme';
 import HeaderBar from '../../components/HeaderBar';
+import AnalyticsChartCard from '../../components/AnalyticsCharts';
 import { ChatMessage, generateCopilotResponse } from '../../services/copilotService';
 import { fetchSteamMetrics, SteamMetrics } from '../../services/steamService';
+import { fetchLiveGameTelemetry, GameTelemetryStats } from '../../services/telemetryService';
 import { useGame } from '../../context/GameContext';
 
 const INITIAL_MESSAGES: ChatMessage[] = [
   {
     id: 'm-1',
     sender: 'copilot',
-    text: `Selam Geliştirici! **AI Balance & Telemetry Copilot** devrede.\n\nOyun içi telemetri oturumlarını, rol dengesini ve Steamworks verilerini canlı analiz ediyorum. Merak ettiğiniz soruları yazabilir veya alttaki hızlı etiketleri kullanabilirsiniz.`,
-    timestamp: '10:30',
+    text: `Selam Geliştirici! **AI Balance & Telemetry Copilot** devrede.\n\nOyun içi telemetri oturumlarını, rol dengesini ve Steamworks verilerini canlı analiz ediyor, gerektiğinde sohbet içinde anlık grafik üretebiliyorum. Aşağıdaki hızlı etiketleri deneyebilirsin.`,
+    timestamp: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
   },
 ];
 
 const SUGGESTIONS = [
   'Wishlist durumumuz nasıl?',
-  'Hunter kazanma oranı kaç?',
-  'Steam satış ve gelir özeti',
-  'Construction haritası dengeli mi?',
+  'Hunter kazanma oranı grafiği',
+  'Harita bazlı maç dağılımı',
+  'Anlık CCU durumu',
 ];
 
 export default function CopilotScreen() {
   const { activeGame, steamworksApiKey } = useGame();
   const [metrics, setMetrics] = useState<SteamMetrics | null>(null);
+  const [telemetry, setTelemetry] = useState<GameTelemetryStats | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>(INITIAL_MESSAGES);
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
-  const scrollViewRef = useRef<ScrollView>(null);
+  const flatListRef = useRef<FlatList<ChatMessage>>(null);
 
   useEffect(() => {
     fetchSteamMetrics(activeGame, steamworksApiKey).then(setMetrics).catch(() => {});
-  }, [activeGame.id, activeGame.steamAppId, steamworksApiKey]);
+    fetchLiveGameTelemetry().then(setTelemetry).catch(() => {});
+  }, [activeGame, steamworksApiKey]);
 
-  const sendMessage = (textToSend?: string) => {
-    const text = textToSend || inputText;
-    if (!text.trim()) return;
+  const sendMessage = useCallback(
+    (textToSend?: string) => {
+      const text = textToSend || inputText;
+      if (!text.trim()) return;
 
-    const userMsg: ChatMessage = {
-      id: `usr-${Date.now()}`,
-      sender: 'user',
-      text: text.trim(),
-      timestamp: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
-    };
+      const userMsg: ChatMessage = {
+        id: `usr-${Date.now()}`,
+        sender: 'user',
+        text: text.trim(),
+        timestamp: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
+      };
 
-    setMessages((prev) => [...prev, userMsg]);
-    setInputText('');
-    setIsTyping(true);
+      setMessages((prev) => [...prev, userMsg]);
+      setInputText('');
+      setIsTyping(true);
 
-    setTimeout(() => {
-      const response = generateCopilotResponse(text, metrics || undefined);
-      setMessages((prev) => [...prev, response]);
-      setIsTyping(false);
-      scrollViewRef.current?.scrollToEnd({ animated: true });
-    }, 500);
-  };
+      setTimeout(() => {
+        const response = generateCopilotResponse(
+          text,
+          metrics || undefined,
+          telemetry || undefined
+        );
+        setMessages((prev) => [...prev, response]);
+        setIsTyping(false);
+        setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 80);
+      }, 420);
+    },
+    [inputText, metrics, telemetry]
+  );
+
+  const renderMessage = useCallback(({ item: msg }: { item: ChatMessage }) => {
+    const isCopilot = msg.sender === 'copilot';
+    return (
+      <View
+        style={[
+          styles.messageRow,
+          isCopilot ? styles.rowLeft : styles.rowRight,
+        ]}
+      >
+        {isCopilot && (
+          <View style={styles.avatar}>
+            <Ionicons name="sparkles" size={13} color={COLORS.accent} />
+          </View>
+        )}
+
+        <View
+          style={[
+            styles.bubble,
+            isCopilot ? styles.bubbleCopilot : styles.bubbleUser,
+            msg.chart && { width: '84%' },
+          ]}
+        >
+          {isCopilot && !!msg.badge && (
+            <View style={styles.msgBadge}>
+              <Text style={styles.msgBadgeText}>{msg.badge}</Text>
+            </View>
+          )}
+          <Text
+            style={[
+              styles.messageText,
+              isCopilot ? { color: COLORS.textPrimary } : { color: '#FFFFFF' },
+            ]}
+          >
+            {msg.text}
+          </Text>
+
+          {/* Anlık AI Grafik Bileşeni (Gelecek AI Copilot backend JSON şemasıyla uyumlu) */}
+          {isCopilot && msg.chart && <AnalyticsChartCard spec={msg.chart} compact />}
+
+          <Text style={styles.msgTime}>{msg.timestamp}</Text>
+        </View>
+      </View>
+    );
+  }, []);
 
   return (
     <KeyboardAvoidingView
@@ -74,61 +133,44 @@ export default function CopilotScreen() {
     >
       <HeaderBar />
 
-      <ScrollView
-        ref={scrollViewRef}
+      {/* Üst Analiz Grafik Merkezi Kısayolu */}
+      <View style={styles.subHeaderBar}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Ionicons name="sparkles" size={13} color={COLORS.accent} />
+          <Text style={styles.subHeaderText}>Canlı Grafik & Analiz Destekli Sohbet</Text>
+        </View>
+        <TouchableOpacity
+          style={styles.analyticsLinkPill}
+          onPress={() => router.push('/analytics')}
+        >
+          <Ionicons name="bar-chart-outline" size={12} color={COLORS.ocean} />
+          <Text style={styles.analyticsLinkText}>Tüm Grafikler</Text>
+        </TouchableOpacity>
+      </View>
+
+      <FlatList
+        ref={flatListRef}
+        data={messages}
+        keyExtractor={(item) => item.id}
+        renderItem={renderMessage}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
-        onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
-      >
-        {messages.map((msg) => {
-          const isCopilot = msg.sender === 'copilot';
-          return (
-            <View
-              key={msg.id}
-              style={[
-                styles.messageRow,
-                isCopilot ? styles.rowLeft : styles.rowRight,
-              ]}
-            >
-              {isCopilot && (
-                <View style={styles.avatar}>
-                  <Ionicons name="sparkles" size={13} color={COLORS.accent} />
-                </View>
-              )}
-
-              <View
-                style={[
-                  styles.bubble,
-                  isCopilot ? styles.bubbleCopilot : styles.bubbleUser,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.messageText,
-                    isCopilot ? { color: COLORS.textPrimary } : { color: '#FFFFFF' },
-                  ]}
-                >
-                  {msg.text}
+        onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
+        ListFooterComponent={
+          isTyping ? (
+            <View style={[styles.messageRow, styles.rowLeft]}>
+              <View style={styles.avatar}>
+                <Ionicons name="sparkles" size={13} color={COLORS.accent} />
+              </View>
+              <View style={[styles.bubble, styles.bubbleCopilot, { paddingVertical: 10 }]}>
+                <Text style={{ color: COLORS.textMuted, fontSize: 12 }}>
+                  Copilot analiz ediyor...
                 </Text>
-                <Text style={styles.msgTime}>{msg.timestamp}</Text>
               </View>
             </View>
-          );
-        })}
-
-        {isTyping && (
-          <View style={[styles.messageRow, styles.rowLeft]}>
-            <View style={styles.avatar}>
-              <Ionicons name="sparkles" size={13} color={COLORS.accent} />
-            </View>
-            <View style={[styles.bubble, styles.bubbleCopilot, { paddingVertical: 10 }]}>
-              <Text style={{ color: COLORS.textMuted, fontSize: 12 }}>
-                Copilot inceliyor...
-              </Text>
-            </View>
-          </View>
-        )}
-      </ScrollView>
+          ) : undefined
+        }
+      />
 
       {/* Hızlı Öneri Çipleri */}
       <View style={styles.suggestionsContainer}>
@@ -149,7 +191,7 @@ export default function CopilotScreen() {
       <View style={styles.inputArea}>
         <TextInput
           style={styles.textInput}
-          placeholder="Copilot'a bir soru sorun..."
+          placeholder="Copilot'a bir soru veya grafik isteği yazın..."
           placeholderTextColor={COLORS.textMuted}
           value={inputText}
           onChangeText={setInputText}
@@ -172,6 +214,35 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.bgDark,
+  },
+  subHeaderBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderSubtle,
+    backgroundColor: COLORS.bgCard,
+  },
+  subHeaderText: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  analyticsLinkPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.oceanSoft,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  analyticsLinkText: {
+    color: COLORS.ocean,
+    fontSize: 10.5,
+    fontWeight: '700',
   },
   scrollContent: {
     paddingHorizontal: 16,
@@ -201,7 +272,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   bubble: {
-    maxWidth: '82%',
+    maxWidth: '84%',
     borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -215,6 +286,19 @@ const styles = StyleSheet.create({
   bubbleUser: {
     backgroundColor: COLORS.primary,
     borderBottomRightRadius: 4,
+  },
+  msgBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.accentSoft,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    marginBottom: 6,
+  },
+  msgBadgeText: {
+    color: COLORS.accent,
+    fontSize: 9.5,
+    fontWeight: '700',
   },
   messageText: {
     fontSize: 13,

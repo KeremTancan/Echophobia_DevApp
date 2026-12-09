@@ -45,7 +45,7 @@ export default function OverviewScreen() {
       const syncResult = await syncIncrementalTelemetry();
       setSteam(sData);
       setTelemetry(syncResult.stats);
-    } catch (e) {
+    } catch {
       await loadData();
     } finally {
       setRefreshing(false);
@@ -53,8 +53,21 @@ export default function OverviewScreen() {
   };
 
   useEffect(() => {
-    loadData();
-  }, [activeGame.id, activeGame.steamAppId, steamworksApiKey]);
+    let active = true;
+    Promise.all([
+      fetchSteamMetrics(activeGame, steamworksApiKey),
+      fetchLiveGameTelemetry(),
+    ])
+      .then(([sData, tData]) => {
+        if (!active) return;
+        setSteam(sData);
+        setTelemetry(tData);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [activeGame, steamworksApiKey]);
 
   const latestMatch = telemetry.recentMatches[0];
   const isDemo = activeGame.status === 'demo';
@@ -224,12 +237,12 @@ export default function OverviewScreen() {
           </View>
         </View>
 
-        {/* 3. Bölüm: Son Karşılaşma & NLP Mikro Özeti */}
+        {/* 3. Bölüm: Son Karşılaşma & NLP Mikro Özeti (Stack Detay Geçişli) */}
         {latestMatch && (
           <TouchableOpacity
             style={styles.card}
             activeOpacity={0.8}
-            onPress={() => router.push('/telemetry')}
+            onPress={() => router.push({ pathname: '/match/[id]', params: { id: latestMatch.id } })}
           >
             <View style={styles.sectionHeaderRow}>
               <View style={styles.matchStatusPill}>
@@ -251,25 +264,48 @@ export default function OverviewScreen() {
 
             <View style={styles.matchFooterSimple}>
               <Text style={styles.matchDetailText}>
-                {latestMatch.mapName} • {latestMatch.batteriesPlaced}/5 Batarya • {latestMatch.downedCount} Düşürme
+                {latestMatch.mapName} • {latestMatch.batteriesPlaced}/{latestMatch.totalBatteries} Batarya • {latestMatch.downedCount} Düşürme
               </Text>
               <Ionicons name="chevron-forward" size={14} color={COLORS.textMuted} />
             </View>
           </TouchableOpacity>
         )}
 
-        {/* 4. Bölüm: AI Copilot Soft Tavsiye Kutusu */}
+        {/* 4. Bölüm: Hızlı Geliştirici Modülleri (Grafikler & CRUD Görevler) */}
+        <View style={styles.quickNavRow}>
+          <TouchableOpacity
+            style={styles.quickNavCard}
+            activeOpacity={0.8}
+            onPress={() => router.push('/analytics')}
+          >
+            <Ionicons name="bar-chart-outline" size={18} color={COLORS.ocean} />
+            <Text style={styles.quickNavTitle}>Analiz Grafikleri</Text>
+            <Text style={styles.quickNavSub}>Harita, Wishlist & Dağılım</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.quickNavCard}
+            activeOpacity={0.8}
+            onPress={() => router.push('/tasks')}
+          >
+            <Ionicons name="checkbox-outline" size={18} color={COLORS.accent} />
+            <Text style={styles.quickNavTitle}>Görev & Bug Takibi</Text>
+            <Text style={styles.quickNavSub}>Ekle, Güncelle, Yönet</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* 5. Bölüm: AI Copilot Soft Tavsiye Kutusu */}
         <TouchableOpacity
           style={styles.copilotSoftCard}
           activeOpacity={0.8}
-          onPress={() => router.push('/copilot')}
+          onPress={() => router.push('/(tabs)/copilot')}
         >
           <View style={styles.copilotTopRow}>
             <Ionicons name="sparkles" size={14} color={COLORS.accent} />
             <Text style={styles.copilotTag}>Copilot İçgörüsü</Text>
           </View>
           <Text style={styles.copilotBody}>
-            Construction haritasında Hunter %54 önde. Decoy ses eşyalarının menzilini biraz artırmak asimetrik dengeyi %50'ye yaklaştırabilir.
+            Canlı telemetri ve Steam verilerini sohbet içinde sorgulayarak anlık analiz grafikleri oluşturabilirsiniz.
           </Text>
           <View style={styles.copilotArrowRow}>
             <Text style={styles.copilotActionText}>Sohbete Git</Text>
@@ -492,5 +528,28 @@ const styles = StyleSheet.create({
     color: COLORS.accent,
     fontSize: 11,
     fontWeight: '600',
+  },
+  quickNavRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  quickNavCard: {
+    flex: 1,
+    backgroundColor: COLORS.bgCard,
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    gap: 4,
+  },
+  quickNavTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 13,
+    fontWeight: '700',
+    marginTop: 4,
+  },
+  quickNavSub: {
+    color: COLORS.textMuted,
+    fontSize: 10.5,
   },
 });
