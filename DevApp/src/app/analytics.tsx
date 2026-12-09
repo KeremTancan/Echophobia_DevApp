@@ -1,5 +1,5 @@
 // src/app/analytics.tsx
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -15,8 +15,6 @@ import { router } from 'expo-router';
 import { COLORS } from '../constants/theme';
 import { useGame } from '../context/GameContext';
 import { useDevTasks } from '../hooks/useDevTasks';
-import { fetchSteamMetrics, SteamMetrics } from '../services/steamService';
-import { fetchLiveGameTelemetry, GameTelemetryStats } from '../services/telemetryService';
 import AnalyticsChartCard from '../components/AnalyticsCharts';
 import { AnalyticsChartSpec } from '../types/models';
 
@@ -30,55 +28,21 @@ interface CategorizedChart {
 
 export default function AnalyticsScreen() {
   const insets = useSafeAreaInsets();
-  const { activeGame, steamworksApiKey } = useGame();
+  const {
+    activeGame,
+    steamMetrics: steam,
+    telemetryStats: telemetry,
+    isLoadingData,
+    isGlobalRefreshing,
+    refreshAllAppData,
+  } = useGame();
   const { stats: taskStats, refreshTasks } = useDevTasks();
 
-  const [steam, setSteam] = useState<SteamMetrics | null>(null);
-  const [telemetry, setTelemetry] = useState<GameTelemetryStats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [activeCategory, setActiveCategory] = useState<ChartCategory>('all');
 
-  const loadAllAnalytics = useCallback(async () => {
-    try {
-      const [sData, tData] = await Promise.all([
-        fetchSteamMetrics(activeGame, steamworksApiKey),
-        fetchLiveGameTelemetry(),
-      ]);
-      setSteam(sData);
-      setTelemetry(tData);
-    } catch {
-      // Hata durumunda mevcut veriyi koru
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [activeGame, steamworksApiKey]);
-
-  useEffect(() => {
-    let active = true;
-    Promise.all([
-      fetchSteamMetrics(activeGame, steamworksApiKey),
-      fetchLiveGameTelemetry(),
-    ])
-      .then(([sData, tData]) => {
-        if (!active) return;
-        setSteam(sData);
-        setTelemetry(tData);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [activeGame, steamworksApiKey]);
-
   const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    await Promise.all([loadAllAnalytics(), refreshTasks()]);
-  }, [loadAllAnalytics, refreshTasks]);
+    await Promise.all([refreshAllAppData(), refreshTasks()]);
+  }, [refreshAllAppData, refreshTasks]);
 
   const allCharts = useMemo<CategorizedChart[]>(() => {
     const list: CategorizedChart[] = [];
@@ -123,7 +87,7 @@ export default function AnalyticsScreen() {
             { label: '0-3 dk', value: buckets.short, color: COLORS.danger },
             { label: '3-6 dk', value: buckets.mid, color: COLORS.accent },
             { label: '6-10 dk', value: buckets.long, color: COLORS.ocean },
-            { label: '10+ dk', value: buckets.extended, color: '#f5a623' },
+            { label: '10+ dk', value: buckets.extended, color: COLORS.warning },
           ],
         },
       });
@@ -195,7 +159,7 @@ export default function AnalyticsScreen() {
         subtitle: `Toplam ${taskStats.total} kayıtlı geliştirme görevi`,
         items: [
           { label: 'Açık', value: taskStats.open, color: COLORS.danger },
-          { label: 'Devam Ediyor', value: taskStats.inProgress, color: '#f5a623' },
+          { label: 'Devam Ediyor', value: taskStats.inProgress, color: COLORS.warning },
           { label: 'Çözüldü', value: taskStats.done, color: COLORS.accent },
         ],
       },
@@ -254,7 +218,7 @@ export default function AnalyticsScreen() {
         })}
       </View>
 
-      {loading ? (
+      {isLoadingData && !steam ? (
         <View style={styles.centerBox}>
           <ActivityIndicator color={COLORS.accent} />
           <Text style={styles.loadingText}>Canlı grafik verileri hazırlanıyor...</Text>
@@ -270,7 +234,11 @@ export default function AnalyticsScreen() {
           ]}
           showsVerticalScrollIndicator={false}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.accent} />
+            <RefreshControl
+              refreshing={isGlobalRefreshing}
+              onRefresh={onRefresh}
+              tintColor={COLORS.accent}
+            />
           }
           ListFooterComponent={
             <View style={styles.aiHintBox}>
@@ -325,8 +293,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     backgroundColor: COLORS.accentSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(19, 222, 200, 0.35)',
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 10,

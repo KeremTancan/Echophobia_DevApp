@@ -1,47 +1,49 @@
 // src/constants/theme.ts
-// Echophobia & Indie DevApp Soft Modern Palette
+// Soft Steam Navy Design System — Eye-friendly, calm tonal hierarchy
 
 export const COLORS = {
-  // Core user palette
-  primary: '#193CB5',     // Deep Royal Blue
-  ocean: '#169AC0',       // Ocean Blue
-  accent: '#13DEC8',      // Vibrant Neon Mint / Turquoise
-  textLight: '#F8F9F9',   // Crisp Off-White
-  slate: '#164E65',       // Dark Slate / Teal Blue
+  // Core Palette (from reference visual system)
+  accent: '#30ACFF',       // Calm Steam Sky Blue (Primary interactive highlight)
+  ocean: '#5A81B1',        // Muted Steel Blue (Secondary accent & subtle labels)
+  primary: '#26456D',      // Deep Slate Navy (Secondary filled surfaces & pills)
+  slate: '#26456D',        // Slate Navy
+  textLight: '#F0F5FA',    // Soft Off-White (High readability, low glare)
 
-  // Soft Backgrounds & Surfaces
-  bgDark: '#06090E',      // Ultra clean deep black
-  bgCard: '#0C111B',      // Softer card background
-  bgCardHover: '#111827', // Subtle elevated surface
-  bgCardSubtle: '#090D15',// Deep inset card surface
+  // Soft Layered Navy Surfaces (No harsh pitch black, no noisy borders)
+  bgDark: '#0E1B2B',       // Primary Canvas Background
+  bgCard: '#152840',       // Primary Elevated Card Surface
+  bgCardHover: '#1C3554',  // Active / Pressed / Highlighted Surface
+  bgCardSubtle: '#112136', // Inset / Secondary Metric Surface
 
-  // Soft Borders & Separators (Gentle, low eye fatigue)
-  borderSubtle: '#131A27', // Very gentle border
-  borderSoft: '#1A2536',   // Soft border
-  borderActive: '#164E65', // Focused border
+  // Ultra-Soft Separators (Low contrast, low eye fatigue)
+  borderSubtle: 'rgba(90, 129, 177, 0.16)',
+  borderSoft: 'rgba(90, 129, 177, 0.28)',
+  borderActive: 'rgba(48, 172, 255, 0.45)',
 
-  // Soft Tints for badges / chips (no harsh solid boxes)
-  accentSoft: 'rgba(19, 222, 200, 0.10)',
-  oceanSoft: 'rgba(22, 154, 192, 0.12)',
-  primarySoft: 'rgba(25, 60, 181, 0.14)',
-  dangerSoft: 'rgba(255, 77, 109, 0.12)',
-  slateSoft: 'rgba(22, 78, 101, 0.30)',
+  // Gentle Translucent Tints
+  accentSoft: 'rgba(48, 172, 255, 0.13)',
+  oceanSoft: 'rgba(90, 129, 177, 0.16)',
+  primarySoft: 'rgba(38, 69, 109, 0.35)',
+  successSoft: 'rgba(68, 173, 49, 0.14)',
+  warningSoft: 'rgba(236, 161, 31, 0.14)',
+  dangerSoft: 'rgba(220, 60, 60, 0.14)',
+  slateSoft: 'rgba(38, 69, 109, 0.30)',
 
-  // Status & Highlights
-  success: '#13DEC8',
-  danger: '#FF5C7A',
-  warning: '#FFBE3B',
-  info: '#169AC0',
+  // Semantic Accents (Exact palette tokens)
+  success: '#44AD31',      // Calm Green
+  warning: '#ECA11F',      // Warm Amber
+  danger: '#DC3C3C',       // Clean Crimson
+  info: '#30ACFF',         // Sky Blue
 
-  // Typography
-  textPrimary: '#F8F9F9',
-  textSecondary: '#94A3B8',
-  textMuted: '#627289',
+  // Typography Hierarchy
+  textPrimary: '#F0F5FA',
+  textSecondary: '#9AB4D2',
+  textMuted: '#5A81B1',
 };
 
 export const GRADIENTS = {
-  primary: ['#193CB5', '#169AC0'],
-  accent: ['#169AC0', '#13DEC8'],
-  cardGlow: ['#164E65', '#0C111B'],
-  softDark: ['#0C111B', '#06090E'],
+  primary: ['#26456D', '#152840'],
+  accent: ['#30ACFF', '#5A81B1'],
+  cardGlow: ['#1C3554', '#152840'],
+  softDark: ['#152840', '#0E1B2B'],
 };

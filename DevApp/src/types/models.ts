@@ -1,5 +1,42 @@
 // src/types/models.ts
 
+export type GameStatus = 'unreleased' | 'demo' | 'released' | 'playtest';
+
+export interface SteamworksStats {
+  lifetimeRevenueGross: number;
+  lifetimeRevenueNet: number;
+  lifetimeSteamUnits: number;
+  lifetimeFreeLicenses: number;
+  lifetimeTotalUnits: number;
+  lifetimeUnitsReturned: number;
+  currentPlayers: number;
+  dailyActiveUsers: number;
+  lifetimeUniqueUsers: number;
+  medianTimePlayedMinutes: number;
+  wishlists: number;
+  todayComplimentaryUnits: number;
+  todayTotalUnits: number;
+  todayTotalRevenue: number;
+  lastUpdated?: string;
+}
+
+export interface GameInfo {
+  id: string;
+  name: string;
+  genre: string;
+  steamAppId: string;
+  icon?: string;
+  headerImage?: string;
+  status: GameStatus;
+  isLive: boolean;
+  activePlayersCCU: number;
+  totalWishlists: number;
+  releaseDateText?: string;
+  priceFormatted?: string;
+  apiKey?: string;
+  steamworksStats?: SteamworksStats;
+}
+
 export interface SteamDeveloperUser {
   steamId64: string;
   personaName: string;

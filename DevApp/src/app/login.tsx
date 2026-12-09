@@ -149,15 +149,15 @@ export default function SteamLoginScreen() {
         {/* Adım Özeti */}
         <View style={styles.stepsBox}>
           <View style={styles.stepRow}>
-            <Ionicons name="lock-closed-outline" size={15} color="#66c0f4" />
+            <Ionicons name="lock-closed-outline" size={15} color={COLORS.accent} />
             <Text style={styles.stepText}>Steam kullanıcı adı & şifre ile Valve oturumu açılır</Text>
           </View>
           <View style={styles.stepRow}>
-            <Ionicons name="phone-portrait-outline" size={15} color="#66c0f4" />
+            <Ionicons name="phone-portrait-outline" size={15} color={COLORS.accent} />
             <Text style={styles.stepText}>Steam Guard mobil onayı veya doğrulama kodu istenir</Text>
           </View>
           <View style={styles.stepRow}>
-            <Ionicons name="checkmark-done-outline" size={15} color={COLORS.accent} />
+            <Ionicons name="checkmark-done-outline" size={15} color={COLORS.success} />
             <Text style={styles.stepText}>Valve OpenID imzası doğrulanır ve geliştirici paneli açılır</Text>
           </View>
         </View>
@@ -255,7 +255,7 @@ export default function SteamLoginScreen() {
                 }
                 setWebViewLoading(false);
               }}
-              style={{ flex: 1, backgroundColor: '#1b2838' }}
+              style={{ flex: 1, backgroundColor: COLORS.bgDark }}
             />
 
             {webViewLoading && (
@@ -286,9 +286,9 @@ const styles = StyleSheet.create({
     width: 74,
     height: 74,
     borderRadius: 22,
-    backgroundColor: '#171f26',
+    backgroundColor: COLORS.bgCard,
     borderWidth: 1,
-    borderColor: 'rgba(19, 222, 200, 0.35)',
+    borderColor: COLORS.borderSoft,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 14,
@@ -321,8 +321,6 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 10,
     marginBottom: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(19, 222, 200, 0.25)',
   },
   securityBadgeText: {
     color: COLORS.accent,
@@ -396,9 +394,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   steamBtn: {
-    backgroundColor: '#1b2838',
-    borderWidth: 1.5,
-    borderColor: '#66c0f4',
+    backgroundColor: COLORS.accent,
     borderRadius: 14,
     paddingVertical: 15,
     paddingHorizontal: 18,

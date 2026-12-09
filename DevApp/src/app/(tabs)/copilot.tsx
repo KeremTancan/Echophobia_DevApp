@@ -1,5 +1,5 @@
 // src/app/(tabs)/copilot.tsx
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -17,8 +17,6 @@ import { COLORS } from '../../constants/theme';
 import HeaderBar from '../../components/HeaderBar';
 import AnalyticsChartCard from '../../components/AnalyticsCharts';
 import { ChatMessage, generateCopilotResponse } from '../../services/copilotService';
-import { fetchSteamMetrics, SteamMetrics } from '../../services/steamService';
-import { fetchLiveGameTelemetry, GameTelemetryStats } from '../../services/telemetryService';
 import { useGame } from '../../context/GameContext';
 
 const INITIAL_MESSAGES: ChatMessage[] = [
@@ -38,18 +36,11 @@ const SUGGESTIONS = [
 ];
 
 export default function CopilotScreen() {
-  const { activeGame, steamworksApiKey } = useGame();
-  const [metrics, setMetrics] = useState<SteamMetrics | null>(null);
-  const [telemetry, setTelemetry] = useState<GameTelemetryStats | null>(null);
+  const { steamMetrics: metrics, telemetryStats: telemetry } = useGame();
   const [messages, setMessages] = useState<ChatMessage[]>(INITIAL_MESSAGES);
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
-
-  useEffect(() => {
-    fetchSteamMetrics(activeGame, steamworksApiKey).then(setMetrics).catch(() => {});
-    fetchLiveGameTelemetry().then(setTelemetry).catch(() => {});
-  }, [activeGame, steamworksApiKey]);
 
   const sendMessage = useCallback(
     (textToSend?: string) => {
@@ -203,7 +194,7 @@ export default function CopilotScreen() {
           disabled={!inputText.trim()}
           onPress={() => sendMessage()}
         >
-          <Ionicons name="arrow-up" size={18} color="#051419" />
+          <Ionicons name="arrow-up" size={18} color={COLORS.bgDark} />
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>

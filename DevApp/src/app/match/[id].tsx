@@ -53,7 +53,7 @@ export default function MatchDetailScreen() {
         { label: 'Batarya', value: match.batteriesPlaced, color: COLORS.accent },
         { label: 'Kaçan', value: match.escapedCount, color: COLORS.ocean },
         { label: 'Düşürme', value: match.downedCount, color: COLORS.danger },
-        { label: 'Kurtarma', value: match.revivesCount, color: '#f5a623' },
+        { label: 'Kurtarma', value: match.revivesCount, color: COLORS.warning },
       ],
     };
   }, [match]);
@@ -162,7 +162,7 @@ export default function MatchDetailScreen() {
             <Text style={styles.kpiLbl}>Düşürme</Text>
           </View>
           <View style={styles.kpiBox}>
-            <Ionicons name="medkit-outline" size={16} color="#f5a623" />
+            <Ionicons name="medkit-outline" size={16} color={COLORS.warning} />
             <Text style={styles.kpiVal}>{match.revivesCount}</Text>
             <Text style={styles.kpiLbl}>Kurtarma</Text>
           </View>
@@ -198,7 +198,7 @@ export default function MatchDetailScreen() {
 
         {/* CRUD Entegrasyon Aksiyonu */}
         <TouchableOpacity style={styles.taskCtaBtn} onPress={handleCreateBalanceTask}>
-          <Ionicons name="add-circle-outline" size={18} color="#06090E" />
+          <Ionicons name="add-circle-outline" size={18} color={COLORS.bgDark} />
           <Text style={styles.taskCtaText}>Bu Maç İçin Denge Görevi Oluştur</Text>
         </TouchableOpacity>
       </ScrollView>
@@ -345,7 +345,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   taskCtaText: {
-    color: '#06090E',
+    color: COLORS.bgDark,
     fontSize: 13,
     fontWeight: '800',
   },

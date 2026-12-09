@@ -481,12 +481,10 @@ const styles = StyleSheet.create({
   liveBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.accentSoft,
+    backgroundColor: COLORS.bgCard,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(19, 222, 200, 0.25)',
   },
   pulseDot: {
     width: 6,
@@ -570,9 +568,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: COLORS.accent,
+    borderColor: COLORS.borderActive,
     marginTop: 10,
-    backgroundColor: 'rgba(19, 222, 200, 0.05)',
+    backgroundColor: COLORS.accentSoft,
   },
   addNewGameText: {
     color: COLORS.accent,
@@ -609,8 +607,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 11,
     borderRadius: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(19, 222, 200, 0.3)',
   },
   lookupBtnText: {
     color: COLORS.accent,
@@ -672,7 +668,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   saveBtnText: {
-    color: '#06090E',
+    color: COLORS.bgDark,
     fontSize: 13,
     fontWeight: '700',
     marginLeft: 6,

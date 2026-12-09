@@ -12,10 +12,10 @@ interface Props {
 const DEFAULT_PALETTE = [
   COLORS.accent,
   COLORS.ocean,
-  '#f5a623',
+  COLORS.warning,
   COLORS.danger,
-  '#8b5cf6',
-  '#38bdf8',
+  COLORS.success,
+  COLORS.primary,
 ];
 
 export default function AnalyticsChartCard({ spec, compact = false }: Props) {

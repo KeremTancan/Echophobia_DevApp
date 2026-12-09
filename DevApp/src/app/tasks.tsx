@@ -22,15 +22,15 @@ import { useDevTasks } from '../hooks/useDevTasks';
 import { DevTask, TaskCategory, TaskPriority, TaskStatus } from '../types/models';
 
 const STATUS_META: Record<TaskStatus, { label: string; color: string; bg: string; icon: keyof typeof Ionicons.glyphMap }> = {
-  open: { label: 'Açık', color: COLORS.danger, bg: 'rgba(235, 87, 87, 0.14)', icon: 'radio-button-off' },
-  in_progress: { label: 'Devam Ediyor', color: '#f5a623', bg: 'rgba(245, 166, 35, 0.15)', icon: 'time-outline' },
-  done: { label: 'Çözüldü', color: COLORS.accent, bg: COLORS.accentSoft, icon: 'checkmark-circle' },
+  open: { label: 'Açık', color: COLORS.danger, bg: COLORS.dangerSoft, icon: 'radio-button-off' },
+  in_progress: { label: 'Devam Ediyor', color: COLORS.warning, bg: COLORS.warningSoft, icon: 'time-outline' },
+  done: { label: 'Çözüldü', color: COLORS.success, bg: COLORS.successSoft, icon: 'checkmark-circle' },
 };
 
 const PRIORITY_META: Record<TaskPriority, { label: string; color: string }> = {
   critical: { label: 'Kritik', color: COLORS.danger },
-  high: { label: 'Yüksek', color: '#f5a623' },
-  medium: { label: 'Orta', color: COLORS.ocean },
+  high: { label: 'Yüksek', color: COLORS.warning },
+  medium: { label: 'Orta', color: COLORS.accent },
   low: { label: 'Düşük', color: COLORS.textMuted },
 };
 
@@ -248,11 +248,11 @@ export default function DevTasksScreen() {
             <Text style={styles.statLbl}>Açık</Text>
           </View>
           <View style={styles.statBox}>
-            <Text style={[styles.statVal, { color: '#f5a623' }]}>{stats.inProgress}</Text>
+            <Text style={[styles.statVal, { color: COLORS.warning }]}>{stats.inProgress}</Text>
             <Text style={styles.statLbl}>Devam</Text>
           </View>
           <View style={styles.statBox}>
-            <Text style={[styles.statVal, { color: COLORS.accent }]}>{stats.done}</Text>
+            <Text style={[styles.statVal, { color: COLORS.success }]}>{stats.done}</Text>
             <Text style={styles.statLbl}>Çözüldü</Text>
           </View>
         </View>
@@ -324,7 +324,7 @@ export default function DevTasksScreen() {
           <Text style={styles.topSubtitle}>CRUD Modülü • Yerel Kalıcı Depolama</Text>
         </View>
         <TouchableOpacity style={styles.addBtn} onPress={openCreateModal}>
-          <Ionicons name="add" size={18} color="#06090E" />
+          <Ionicons name="add" size={18} color={COLORS.bgDark} />
           <Text style={styles.addBtnText}>Yeni</Text>
         </TouchableOpacity>
       </View>
@@ -469,7 +469,7 @@ export default function DevTasksScreen() {
                   <Text style={styles.cancelBtnText}>Vazgeç</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.saveBtn} onPress={handleSaveTask}>
-                  <Ionicons name="checkmark" size={16} color="#06090E" />
+                  <Ionicons name="checkmark" size={16} color={COLORS.bgDark} />
                   <Text style={styles.saveBtnText}>
                     {editingTask ? 'Değişiklikleri Kaydet' : 'Kaydı Ekle'}
                   </Text>
@@ -527,7 +527,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   addBtnText: {
-    color: '#06090E',
+    color: COLORS.bgDark,
     fontSize: 12,
     fontWeight: '800',
   },
@@ -836,7 +836,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   saveBtnText: {
-    color: '#06090E',
+    color: COLORS.bgDark,
     fontSize: 12.5,
     fontWeight: '800',
   },

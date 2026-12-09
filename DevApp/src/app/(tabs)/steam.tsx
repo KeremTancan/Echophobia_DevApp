@@ -1,5 +1,5 @@
 // src/app/(tabs)/steam.tsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -16,72 +16,51 @@ import { router } from 'expo-router';
 import { COLORS } from '../../constants/theme';
 import HeaderBar from '../../components/HeaderBar';
 import { useGame } from '../../context/GameContext';
-import { fetchSteamMetrics, SteamMetrics } from '../../services/steamService';
 
-const RAINBOW_COLORS = [
-  '#4CAF50', '#8BC34A', '#CDDC39', '#FFEB3B', '#FFC107',
-  '#FF9800', '#FF5722', '#F44336', '#E91E63', '#9C27B0',
-  '#673AB7', '#3F51B5', '#2196F3', '#03A9F4', '#00BCD4',
-  '#009688', '#4CAF50', '#8BC34A', '#CDDC39', '#FFEB3B',
-];
+type DetailTab = 'overview' | 'regions' | 'reviews';
+
+interface KpiItem {
+  label: string;
+  value: string;
+  sub: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  color: string;
+  valueAccent?: boolean;
+}
+
+interface TableRowItem {
+  label: string;
+  value: string;
+  highlight?: string;
+}
 
 export default function SteamScreen() {
   const {
     activeGame,
     allGames,
     selectGame,
-    refreshGameCCU,
-    steamworksApiKey,
     isApiKeyConfigured,
-    updateGame,
+    steamMetrics: metrics,
+    isLoadingData,
+    isGlobalRefreshing,
+    globalSyncMessage,
+    lastSyncedAt,
+    refreshAllAppData,
   } = useGame();
 
-  const [metrics, setMetrics] = useState<SteamMetrics | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [syncStatus, setSyncStatus] = useState<string | null>(null);
+  const [detailTab, setDetailTab] = useState<DetailTab>('overview');
 
-  useEffect(() => {
-    let active = true;
-    fetchSteamMetrics(activeGame, steamworksApiKey)
-      .then((data) => {
-        if (!active) return;
-        setMetrics(data);
-        if (data.wishlist.total > 0 && activeGame.totalWishlists !== data.wishlist.total) {
-          updateGame(activeGame.id, { totalWishlists: data.wishlist.total });
-        }
-      })
-      .catch((err) => {
-        console.log('Steam load error:', err);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeGame.id, activeGame.steamAppId, steamworksApiKey]);
+  const isDemo = activeGame.status === 'demo';
+  const isPlaytest = activeGame.status === 'playtest';
+  const isUnreleased = activeGame.status === 'unreleased';
 
-  const onRefresh = async () => {
-    setRefreshing(true);
-    setSyncStatus('Steam API sorgulanıyor...');
-    try {
-      await refreshGameCCU(activeGame.id);
-      const data = await fetchSteamMetrics(activeGame, steamworksApiKey);
-      setMetrics(data);
-      if (data.wishlist.total > 0 && activeGame.totalWishlists !== data.wishlist.total) {
-        updateGame(activeGame.id, { totalWishlists: data.wishlist.total });
-      }
-      setSyncStatus('Steam verileri güncellendi!');
-      setTimeout(() => setSyncStatus(null), 3000);
-    } catch {
-      setSyncStatus('Steam bağlantısı başarısız.');
-      setTimeout(() => setSyncStatus(null), 3000);
-    } finally {
-      setRefreshing(false);
-    }
-  };
+  // Playtest için inceleme sekmesi yoktur; Playtest seçilince aktif sekme 'reviews' ise 'overview' göster
+  const effectiveTab: DetailTab = isPlaytest && detailTab === 'reviews' ? 'overview' : detailTab;
+
+  const trendMax = useMemo(() => {
+    if (!metrics || metrics.trendHistory.length === 0) return 1;
+    return Math.max(1, ...metrics.trendHistory.map((item) => item.count));
+  }, [metrics]);
 
   const openSteamStore = () => {
     if (activeGame.status === 'playtest') {
@@ -91,39 +70,306 @@ export default function SteamScreen() {
     }
   };
 
-  if (loading || !metrics) {
+  if (isLoadingData && !metrics) {
     return (
       <View style={styles.container}>
         <HeaderBar />
         <View style={styles.centerBox}>
           <ActivityIndicator size="small" color={COLORS.accent} />
-          <Text style={styles.loadingText}>Steam verileri yükleniyor...</Text>
+          <Text style={styles.loadingText}>Steamworks canlı verileri yükleniyor...</Text>
         </View>
       </View>
     );
   }
 
-  const isDemo = activeGame.status === 'demo';
-  const isPlaytest = activeGame.status === 'playtest';
-  const isUnreleased = activeGame.status === 'unreleased';
-  const isReleased = activeGame.status === 'released';
-  const pStats = activeGame.steamworksStats || {
-    lifetimeRevenueGross: 0,
-    lifetimeRevenueNet: 0,
-    lifetimeSteamUnits: 0,
-    lifetimeFreeLicenses: 0,
-    lifetimeTotalUnits: 0,
-    lifetimeUnitsReturned: 0,
-    currentPlayers: metrics.ccu.current,
-    dailyActiveUsers: 0,
-    lifetimeUniqueUsers: 0,
-    medianTimePlayedMinutes: 0,
-    wishlists: metrics.wishlist.total,
-    todayComplimentaryUnits: 0,
-    todayTotalUnits: 0,
-    todayTotalRevenue: 0,
-    lastUpdated: '',
-  };
+  if (!metrics) {
+    return (
+      <View style={styles.container}>
+        <HeaderBar />
+        <View style={styles.centerBox}>
+          <Ionicons name="cloud-offline-outline" size={32} color={COLORS.textMuted} />
+          <Text style={styles.loadingText}>Steam verisi henüz alınamadı.</Text>
+          <TouchableOpacity style={styles.retryBtn} onPress={refreshAllAppData}>
+            <Text style={styles.retryBtnText}>Tekrar Dene</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  const statusMeta = isDemo
+    ? { label: 'Canlı Demo', color: COLORS.success, bg: COLORS.successSoft }
+    : isPlaytest
+    ? { label: 'Kapalı Playtest', color: COLORS.warning, bg: COLORS.warningSoft }
+    : isUnreleased
+    ? { label: 'Çıkış Öncesi', color: COLORS.accent, bg: COLORS.accentSoft }
+    : { label: 'Tam Sürüm', color: COLORS.success, bg: COLORS.successSoft };
+
+  const demoGame = allGames.find((g) => g.status === 'demo');
+  const topCountry = metrics.regions[0];
+
+  // Oyun türüne özel 2x2 KPI Kartları (alakasız metrik yok!)
+  const kpiItems: KpiItem[] = isUnreleased
+    ? [
+        {
+          label: 'Aktif İstek Listesi',
+          value: metrics.wishlist.total.toLocaleString(),
+          sub: `${metrics.wishlist.dailyChange >= 0 ? '+' : ''}${metrics.wishlist.dailyChange} bugün  •  ${metrics.wishlist.weeklyChange >= 0 ? '+' : ''}${metrics.wishlist.weeklyChange} hafta`,
+          icon: 'heart-outline',
+          color: COLORS.accent,
+          valueAccent: true,
+        },
+        {
+          label: 'Topluluk Takipçisi',
+          value: metrics.wishlist.followersCount.toLocaleString(),
+          sub: 'Resmi Steam topluluk grubu',
+          icon: 'people-outline',
+          color: COLORS.ocean,
+        },
+        {
+          label: 'Toplam Ekleme',
+          value: metrics.wishlist.totalAddsAllTime.toLocaleString(),
+          sub: `Silme: ${metrics.wishlist.totalDeletesAllTime.toLocaleString()}`,
+          icon: 'trending-up-outline',
+          color: COLORS.success,
+        },
+        {
+          label: 'Koruma Oranı',
+          value: metrics.wishlist.totalAddsAllTime > 0 ? `%${metrics.wishlist.retentionPercent}` : '—',
+          sub: 'Listede kalma başarısı',
+          icon: 'shield-checkmark-outline',
+          color: COLORS.warning,
+        },
+      ]
+    : isDemo
+    ? [
+        {
+          label: 'Ücretsiz Lisans',
+          value: metrics.units.lifetimeFreeLicenses.toLocaleString(),
+          sub: `Bugün: +${metrics.units.todayComplimentaryUnits}`,
+          icon: 'download-outline',
+          color: COLORS.accent,
+          valueAccent: true,
+        },
+        {
+          label: 'Anlık Oyuncu',
+          value: metrics.ccu.current.toLocaleString(),
+          sub: metrics.ccu.current > 0 ? 'Şu an oyunda aktif' : 'Şu an oyunda kimse yok',
+          icon: 'pulse-outline',
+          color: metrics.ccu.current > 0 ? COLORS.success : COLORS.textMuted,
+        },
+        {
+          label: 'Son 7 Gün Lisans',
+          value: metrics.units.last7DaysUnits.toLocaleString(),
+          sub: `Son 30 gün: ${metrics.units.last30DaysUnits.toLocaleString()}`,
+          icon: 'calendar-outline',
+          color: COLORS.ocean,
+        },
+        {
+          label: 'Oyuncu İncelemeleri',
+          value: metrics.reviews.total > 0 ? `%${metrics.reviews.positivePercent}` : '—',
+          sub: `${metrics.reviews.total} inceleme (${metrics.reviews.totalPositive}+ / ${metrics.reviews.totalNegative}-)`,
+          icon: 'star-outline',
+          color: COLORS.warning,
+        },
+      ]
+    : isPlaytest
+    ? [
+        {
+          label: 'Aktif Test Lisansı',
+          value: metrics.units.lifetimeTotalUnits.toLocaleString(),
+          sub: `Bugün: +${metrics.units.todayTotalUnits}`,
+          icon: 'key-outline',
+          color: COLORS.accent,
+          valueAccent: true,
+        },
+        {
+          label: 'Anlık Testçi (CCU)',
+          value: metrics.ccu.current.toLocaleString(),
+          sub: metrics.ccu.current > 0 ? 'Test oturumu aktif' : 'Aktif testçi yok',
+          icon: 'pulse-outline',
+          color: metrics.ccu.current > 0 ? COLORS.success : COLORS.textMuted,
+        },
+        {
+          label: 'Son 30 Gün Aktivasyon',
+          value: metrics.units.last30DaysUnits.toLocaleString(),
+          sub: `Son 7 gün: ${metrics.units.last7DaysUnits.toLocaleString()}`,
+          icon: 'time-outline',
+          color: COLORS.ocean,
+        },
+        {
+          label: 'Aktif Ülke',
+          value: metrics.regions.length.toLocaleString(),
+          sub: `${metrics.units.keyRequestsCount} anahtar partisi`,
+          icon: 'globe-outline',
+          color: COLORS.warning,
+        },
+      ]
+    : [
+        {
+          label: 'Net Gelir (USD)',
+          value: `$${metrics.sales.netRevenueUSD.toLocaleString()}`,
+          sub: `Bugün: $${metrics.sales.todayRevenueUSD.toLocaleString()}`,
+          icon: 'cash-outline',
+          color: COLORS.success,
+          valueAccent: true,
+        },
+        {
+          label: 'Brüt Gelir (USD)',
+          value: `$${metrics.sales.grossRevenueUSD.toLocaleString()}`,
+          sub: `İade oranı: %${metrics.sales.refundRate}`,
+          icon: 'wallet-outline',
+          color: COLORS.accent,
+        },
+        {
+          label: 'Satılan Birim',
+          value: metrics.sales.unitsSold.toLocaleString(),
+          sub: `Son 7 gün: +${metrics.units.last7DaysUnits}`,
+          icon: 'cart-outline',
+          color: COLORS.ocean,
+        },
+        {
+          label: 'Anlık Oyuncu',
+          value: metrics.ccu.current.toLocaleString(),
+          sub: `Wishlist: ${metrics.wishlist.total.toLocaleString()}`,
+          icon: 'pulse-outline',
+          color: metrics.ccu.current > 0 ? COLORS.success : COLORS.textMuted,
+        },
+      ];
+
+  // Oyun türüne özel Steamworks Döküm Tablosu (her türün gerçek Steamworks sütunları!)
+  const tableTitle = isUnreleased
+    ? 'Çıkış Öncesi Steamworks Özeti'
+    : isDemo
+    ? 'Demo Steamworks Özeti'
+    : isPlaytest
+    ? 'Playtest Kapalı Beta Özeti'
+    : 'Tam Sürüm Satış & Finans Özeti';
+
+  const detailRows: TableRowItem[] = isUnreleased
+    ? [
+        {
+          label: 'Aktif İstek Listesi (Wishlist)',
+          value: metrics.wishlist.total.toLocaleString(),
+          highlight: COLORS.accent,
+        },
+        { label: 'Tüm Zamanlar Ekleme', value: metrics.wishlist.totalAddsAllTime.toLocaleString() },
+        { label: 'Tüm Zamanlar Çıkarma', value: metrics.wishlist.totalDeletesAllTime.toLocaleString() },
+        {
+          label: 'Bugün Ekleme / Çıkarma',
+          value: `+${metrics.wishlist.totalAddsToday} / -${metrics.wishlist.totalDeletesToday}`,
+        },
+        {
+          label: 'Son 7 Gün Net Değişim',
+          value: `${metrics.wishlist.weeklyChange >= 0 ? '+' : ''}${metrics.wishlist.weeklyChange}`,
+        },
+        {
+          label: 'İstek Koruma Oranı',
+          value: metrics.wishlist.totalAddsAllTime > 0 ? `%${metrics.wishlist.retentionPercent}` : '—',
+        },
+        {
+          label: 'Platform (Win / Mac / Linux)',
+          value: `${metrics.wishlist.platforms.windows} / ${metrics.wishlist.platforms.mac} / ${metrics.wishlist.platforms.linux}`,
+        },
+        { label: 'Steam Topluluk Takipçisi', value: metrics.wishlist.followersCount.toLocaleString() },
+        { label: 'En Yoğun Ülke', value: topCountry ? `${topCountry.country} (${topCountry.sales})` : '—' },
+        { label: 'Planlanan Çıkış', value: metrics.releaseDateText },
+      ]
+    : isDemo
+    ? [
+        {
+          label: 'Toplam Ücretsiz Lisans (Tüm Zamanlar)',
+          value: metrics.units.lifetimeFreeLicenses.toLocaleString(),
+          highlight: COLORS.accent,
+        },
+        { label: 'Bugünkü Yeni Lisanslar', value: metrics.units.todayComplimentaryUnits.toLocaleString() },
+        { label: 'Son 7 Gün Toplam Lisans', value: metrics.units.last7DaysUnits.toLocaleString() },
+        { label: 'Son 30 Gün Toplam Lisans', value: metrics.units.last30DaysUnits.toLocaleString() },
+        { label: 'Anlık Eşzamanlı Oyuncu (CCU)', value: metrics.ccu.current.toLocaleString() },
+        {
+          label: 'Demo ➔ Ana Oyun İstek Oranı',
+          value: metrics.demoStats && metrics.demoStats.demoToWishlistRate > 0
+            ? `%${metrics.demoStats.demoToWishlistRate}`
+            : '—',
+        },
+        {
+          label: 'En Çok İndirilen Ülke',
+          value: topCountry ? `${topCountry.country} (${topCountry.sales})` : '—',
+        },
+        {
+          label: 'Steamworks Paket ID',
+          value: metrics.units.packageId ? `#${metrics.units.packageId}` : '—',
+        },
+        { label: 'Yayın Tarihi & Fiyat', value: `${metrics.releaseDateText} • Ücretsiz` },
+      ]
+    : isPlaytest
+    ? [
+        {
+          label: 'Toplam Test Aktivasyonu',
+          value: metrics.units.lifetimeTotalUnits.toLocaleString(),
+          highlight: COLORS.accent,
+        },
+        { label: 'Bugünkü Yeni Aktivasyon', value: metrics.units.todayTotalUnits.toLocaleString() },
+        { label: 'Son 7 Gün Aktivasyon', value: metrics.units.last7DaysUnits.toLocaleString() },
+        { label: 'Son 30 Gün Aktivasyon', value: metrics.units.last30DaysUnits.toLocaleString() },
+        { label: 'Anlık Oyundaki Testçi (CCU)', value: metrics.ccu.current.toLocaleString() },
+        { label: 'Anahtar İsteği / Parti Sayısı', value: metrics.units.keyRequestsCount.toLocaleString() },
+        {
+          label: 'Steamworks Paket ID',
+          value: metrics.units.packageId ? `#${metrics.units.packageId}` : '—',
+        },
+        {
+          label: 'En Yoğun Test Ülkesi',
+          value: topCountry ? `${topCountry.country} (${topCountry.sales})` : '—',
+        },
+      ]
+    : [
+        {
+          label: 'Net Gelir (USD)',
+          value: `$${metrics.sales.netRevenueUSD.toLocaleString()}`,
+          highlight: COLORS.success,
+        },
+        { label: 'Brüt Gelir (USD)', value: `$${metrics.sales.grossRevenueUSD.toLocaleString()}` },
+        { label: 'Satılan Steam Birimi', value: metrics.units.lifetimeSteamUnits.toLocaleString() },
+        { label: 'Ücretsiz / Anahtar Lisansı', value: metrics.units.lifetimeFreeLicenses.toLocaleString() },
+        { label: 'İade Edilen Birim', value: `${metrics.units.lifetimeUnitsReturned} (%${metrics.sales.refundRate})` },
+        { label: 'Bugünkü Satış Birimi', value: metrics.units.todayTotalUnits.toLocaleString() },
+        { label: 'Bugünkü Net Gelir', value: `$${metrics.sales.todayRevenueUSD.toLocaleString()}` },
+        { label: 'Son 7 Gün Satış Birimi', value: metrics.units.last7DaysUnits.toLocaleString() },
+        { label: 'Aktif İstek Listesi', value: metrics.wishlist.total.toLocaleString() },
+        { label: 'Anlık Oyuncu (CCU)', value: metrics.ccu.current.toLocaleString() },
+      ];
+
+  const wishlistGoalPct = Math.min(100, Math.round((metrics.wishlist.total / 20000) * 100));
+
+  const availableTabs: { key: DetailTab; label: string }[] = isPlaytest
+    ? [
+        { key: 'overview', label: 'Özet' },
+        { key: 'regions', label: 'Bölgeler' },
+      ]
+    : [
+        { key: 'overview', label: 'Özet' },
+        { key: 'regions', label: 'Bölgeler' },
+        { key: 'reviews', label: 'İncelemeler' },
+      ];
+
+  const trendTitle = isUnreleased
+    ? 'Son 7 Gün İstek Listesi Trendi'
+    : isDemo
+    ? 'Son 7 Gün Demo Aktivasyonları'
+    : isPlaytest
+    ? 'Son 7 Gün Playtest Aktivasyonları'
+    : 'Son 7 Gün Satış Birimi Trendi';
+
+  const regionTitle = isUnreleased
+    ? 'Bölgesel İstek Listesi Dağılımı'
+    : isDemo
+    ? 'Bölgesel Demo Lisans Dağılımı'
+    : isPlaytest
+    ? 'Bölgesel Playtest Aktivasyonları'
+    : 'Bölgesel Satış & İlgi Dağılımı';
+
+  const regionUnitLabel = isUnreleased ? 'istek' : isDemo || isPlaytest ? 'lisans' : 'birim';
 
   return (
     <View style={styles.container}>
@@ -133,501 +379,363 @@ export default function SteamScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.accent} />
+          <RefreshControl
+            refreshing={isGlobalRefreshing}
+            onRefresh={refreshAllAppData}
+            tintColor={COLORS.accent}
+          />
         }
       >
-        {/* Bildirim Çubuğu */}
-        {syncStatus && (
-          <View style={styles.syncBanner}>
-            <Ionicons name="cloud-done-outline" size={14} color={COLORS.accent} />
-            <Text style={styles.syncBannerText}>{syncStatus}</Text>
+        {globalSyncMessage && (
+          <View style={styles.toastRow}>
+            <Ionicons name="checkmark-circle-outline" size={14} color={COLORS.accent} />
+            <Text style={styles.toastText}>{globalSyncMessage}</Text>
           </View>
         )}
 
-        {/* 1. STEAM HERO HEADER & KAPAK GÖRSELİ */}
+        {/* 1. YUMUŞAK HERO KAPAK KARTI */}
         <View style={styles.heroCard}>
           {metrics.headerImage ? (
-            <Image source={{ uri: metrics.headerImage }} style={styles.heroBanner} />
+            <Image source={{ uri: metrics.headerImage }} style={styles.heroImage} />
           ) : (
-            <View style={[styles.heroBanner, styles.placeholderBanner]}>
-              <Ionicons name="game-controller" size={32} color={COLORS.borderSoft} />
+            <View style={[styles.heroImage, styles.heroPlaceholder]}>
+              <Ionicons name="logo-steam" size={32} color={COLORS.ocean} />
             </View>
           )}
 
-          <View style={styles.heroOverlayContent}>
-            <View style={styles.heroTopRow}>
-              <View style={styles.statusPillBadge}>
-                <View
-                  style={[
-                    styles.statusDot,
-                    { backgroundColor: isDemo ? COLORS.accent : isPlaytest ? '#f5a623' : isUnreleased ? COLORS.ocean : COLORS.accent },
-                  ]}
-                />
-                <Text style={styles.statusPillText}>
-                  {isDemo ? 'CANLI DEMO' : isPlaytest ? 'PLAYTEST (KAPALI TEST)' : isUnreleased ? 'ÇIKIŞ ÖNCESİ' : 'TAM SÜRÜM'}
+          <View style={styles.heroBody}>
+            <View style={styles.heroTopLine}>
+              <View style={[styles.statusBadge, { backgroundColor: statusMeta.bg }]}>
+                <View style={[styles.statusDot, { backgroundColor: statusMeta.color }]} />
+                <Text style={[styles.statusText, { color: statusMeta.color }]}>
+                  {statusMeta.label}
                 </Text>
               </View>
 
-              <TouchableOpacity style={styles.storeLinkBtn} onPress={openSteamStore}>
-                <Text style={styles.storeLinkText}>
-                  {isPlaytest ? 'Steamworks' : 'Steam Mağazası'}
-                </Text>
-                <Ionicons name="open-outline" size={12} color={COLORS.textPrimary} style={{ marginLeft: 4 }} />
-              </TouchableOpacity>
+              <View style={styles.heroIcons}>
+                <TouchableOpacity
+                  style={styles.softIconBtn}
+                  onPress={refreshAllAppData}
+                  activeOpacity={0.75}
+                >
+                  <Ionicons name="refresh-outline" size={16} color={COLORS.textSecondary} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.softIconBtn}
+                  onPress={openSteamStore}
+                  activeOpacity={0.75}
+                >
+                  <Ionicons name="open-outline" size={15} color={COLORS.textSecondary} />
+                </TouchableOpacity>
+              </View>
             </View>
 
             <Text style={styles.heroTitle}>{metrics.gameName}</Text>
-            <Text style={styles.heroSubText}>
-              App ID: {metrics.appId} • Çıkış: {metrics.releaseDateText}
+            <Text style={styles.heroMeta}>
+              AppID {metrics.appId}  •  {metrics.releaseDateText}
+              {lastSyncedAt ? `  •  Son yenileme ${lastSyncedAt}` : ''}
             </Text>
           </View>
         </View>
 
-        {/* STEAMWORKS PARTNER API BAĞLANTI DURUMU & ÇAĞRI KARTI */}
+        {/* 2. SAKİN CANLI BAĞLANTI ÇUBUĞU */}
         {!isApiKeyConfigured ? (
-          <View style={styles.apiPromptCard}>
-            <View style={styles.apiPromptIcon}>
-              <Ionicons name="key" size={16} color={COLORS.accent} />
-            </View>
-            <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={styles.apiPromptTitle}>Steamworks Partner API</Text>
+          <TouchableOpacity
+            style={styles.apiPromptRow}
+            activeOpacity={0.8}
+            onPress={() => router.push('/(tabs)/more')}
+          >
+            <View style={styles.apiPromptLeft}>
+              <Ionicons name="key-outline" size={16} color={COLORS.accent} />
               <Text style={styles.apiPromptText}>
-                Gerçek Wishlist ve Satış verilerinizi Valve&apos;dan canlı çekmek için Web API anahtarınızı bağlayın.
+                Canlı Steamworks verileri için API anahtarınızı bağlayın
               </Text>
             </View>
-            <TouchableOpacity
-              style={styles.apiPromptBtn}
-              onPress={() => router.push('/more')}
-            >
-              <Text style={styles.apiPromptBtnText}>Anahtar Gir</Text>
-              <Ionicons name="arrow-forward" size={11} color="#06090E" style={{ marginLeft: 3 }} />
-            </TouchableOpacity>
-          </View>
+            <Ionicons name="chevron-forward" size={15} color={COLORS.accent} />
+          </TouchableOpacity>
         ) : (
-          <View style={styles.apiLiveBadge}>
-            <View style={[styles.pulseDot, { backgroundColor: COLORS.accent }]} />
-            <Text style={styles.apiLiveText}>
-              {metrics.partnerApiMessage || 'Steamworks Partner API Canlı Bağlı • Resmi Veri Akışı'}
+          <View style={styles.liveChip}>
+            <View style={[styles.statusDot, { backgroundColor: COLORS.success }]} />
+            <Text style={styles.liveChipText} numberOfLines={1}>
+              {metrics.partnerApiMessage || 'Steamworks Partner API Canlı Bağlı'}
             </Text>
           </View>
         )}
 
-        {/* RESMİ STEAMWORKS PARTNER DASHBOARD (STEAMWORKS BACKEND GÖRÜNÜMÜ) */}
-        <View style={styles.steamworksCard}>
-          <View style={styles.steamworksHeaderRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.steamworksTitle}>
-                Game: {metrics.gameName} ({metrics.appId})
+        {/* 3. OYUN TÜRÜNE ÖZEL 2x2 KPI IZGARASI */}
+        <View style={styles.kpiGrid}>
+          {kpiItems.map((item) => (
+            <View key={item.label} style={styles.kpiTile}>
+              <View style={styles.kpiHeader}>
+                <Text style={styles.kpiLabel} numberOfLines={1}>
+                  {item.label}
+                </Text>
+                <Ionicons name={item.icon} size={15} color={item.color} />
+              </View>
+              <Text
+                style={[
+                  styles.kpiValue,
+                  item.valueAccent ? { color: item.color } : undefined,
+                ]}
+              >
+                {item.value}
+              </Text>
+              <Text style={styles.kpiSub} numberOfLines={1}>
+                {item.sub}
               </Text>
             </View>
-          </View>
+          ))}
+        </View>
 
-          {/* Steamworks Signature Rainbow Dashed Progress Bar */}
-          <View style={styles.rainbowBar}>
-            {RAINBOW_COLORS.map((c, i) => (
-              <View key={i} style={[styles.rainbowSegment, { backgroundColor: c }]} />
-            ))}
-          </View>
+        {/* 4. YUMUŞAK SEKME SEÇİCİ */}
+        <View style={styles.segmentWrap}>
+          {availableTabs.map((tab) => {
+            const active = effectiveTab === tab.key;
+            return (
+              <TouchableOpacity
+                key={tab.key}
+                style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+                onPress={() => setDetailTab(tab.key)}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
-          {/* Steamworks Dashboard Metrik Tablosu (Kullanıcının Steamworks Paneliyle 1-e-1) */}
-          <View style={styles.steamworksTable}>
-            <View style={styles.tableRow}>
-              <Text style={styles.tableLabel}>Lifetime Steam revenue (gross)</Text>
-              <Text style={styles.tableVal}>
-                ${pStats.lifetimeRevenueGross || 0} (gross revenue, includes VAT, DLC and any bundles)
-              </Text>
-            </View>
-            <View style={[styles.tableRow, styles.tableRowAlt]}>
-              <Text style={styles.tableLabel}>Lifetime Steam revenue (net)</Text>
-              <Text style={styles.tableVal}>
-                ${pStats.lifetimeRevenueNet || 0} (gross revenues less returns, chargebacks, and taxes)
-              </Text>
-            </View>
-            <View style={styles.tableRow}>
-              <Text style={styles.tableLabel}>Lifetime Steam units (?)</Text>
-              <Text style={styles.tableVal}>{(pStats.lifetimeSteamUnits || 0).toLocaleString()}</Text>
-            </View>
-            {(isDemo || isPlaytest) && (
-              <View style={[styles.tableRow, styles.tableRowAlt]}>
-                <Text style={styles.tableLabel}>Lifetime free licenses (?)</Text>
-                <Text style={[styles.tableVal, { fontWeight: '700', color: '#67c1f5' }]}>
-                  {(pStats.lifetimeFreeLicenses || 0).toLocaleString()}
+        {/* 5A. ÖZET PANELİ */}
+        {effectiveTab === 'overview' && (
+          <View style={{ gap: 14 }}>
+            {isUnreleased && (
+              <View style={styles.card}>
+                <View style={styles.cardTitleRow}>
+                  <Text style={styles.cardTitle}>Lansman Hedefi</Text>
+                  <Text style={styles.accentValue}>%{wishlistGoalPct}</Text>
+                </View>
+                <View style={styles.progressTrack}>
+                  <View style={[styles.progressFill, { width: `${wishlistGoalPct}%` }]} />
+                </View>
+                <Text style={styles.cardSubtle}>
+                  {metrics.wishlist.total.toLocaleString()} / 20.000 hedef istek listesi
                 </Text>
               </View>
             )}
-            <View style={[styles.tableRow, (!isDemo && !isPlaytest) && styles.tableRowAlt]}>
-              <Text style={styles.tableLabel}>Lifetime total units (?)</Text>
-              <Text style={[styles.tableVal, { fontWeight: '700', color: '#ffffff' }]}>
-                {(pStats.lifetimeTotalUnits || 0).toLocaleString()}
-              </Text>
-            </View>
-            <View style={[styles.tableRow, (isDemo || isPlaytest) && styles.tableRowAlt]}>
-              <Text style={styles.tableLabel}>Lifetime units returned</Text>
-              <Text style={styles.tableVal}>{pStats.lifetimeUnitsReturned || 0} (0.0% of Steam units)</Text>
-            </View>
-            <View style={[styles.tableRow, (!isDemo && !isPlaytest) && styles.tableRowAlt]}>
-              <Text style={styles.tableLabel}>Current players (?)</Text>
-              <Text style={styles.tableVal}>
-                {metrics.ccu.current} <Text style={styles.tableLink}>(view detailed player breakdown)</Text>
-              </Text>
-            </View>
-            <View style={[styles.tableRow, (isDemo || isPlaytest) && styles.tableRowAlt]}>
-              <Text style={styles.tableLabel}>Daily active users</Text>
-              <Text style={styles.tableVal}>
-                {pStats.dailyActiveUsers || 0} (average, past 7 days)
-              </Text>
-            </View>
-            <View style={[styles.tableRow, (!isDemo && !isPlaytest) && styles.tableRowAlt]}>
-              <Text style={styles.tableLabel}>Lifetime unique users (?)</Text>
-              <Text style={[styles.tableVal, { fontWeight: '700', color: '#a4d007' }]}>
-                {(pStats.lifetimeUniqueUsers || 0).toLocaleString()}
-              </Text>
-            </View>
-            <View style={[styles.tableRow, (isDemo || isPlaytest) && styles.tableRowAlt]}>
-              <Text style={styles.tableLabel}>Median time played</Text>
-              <Text style={styles.tableVal}>
-                {pStats.medianTimePlayedMinutes || 0} minutes
-              </Text>
-            </View>
-            <View style={[styles.tableRow, (!isDemo && !isPlaytest) && styles.tableRowAlt]}>
-              <Text style={styles.tableLabel}>Wishlists</Text>
-              <Text style={styles.tableVal}>
-                <Text style={{ fontWeight: '800', color: COLORS.accent }}>{metrics.wishlist.total.toLocaleString()}</Text>{' '}
-                <Text style={styles.tableLink}>(view detailed wishlist breakdown)</Text>
-              </Text>
-            </View>
-            {activeGame.id === 'echophobia_main' && (
-              <View style={[styles.tableRow, styles.tableRowAlt]}>
-                <Text style={styles.tableLabel}>Demo version</Text>
-                <TouchableOpacity onPress={() => {
-                  const demo = allGames.find(g => g.status === 'demo');
-                  if (demo) selectGame(demo.id);
-                }}>
-                  <Text style={[styles.tableLink, { textDecorationLine: 'underline', color: '#67c1f5' }]}>
-                    Echophobia Demo
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
 
-          {/* Günlük Özet Filtre Çubuğu */}
-          <View style={styles.recentBarRow}>
-            <Text style={styles.recentBarLabel}>
-              View most recent: <Text style={styles.recentActive}>today</Text> | yesterday | 1 week | 2 weeks | 1 month | all history
-            </Text>
-          </View>
-
-          <View style={styles.todayBox}>
-            <Text style={styles.todayHeader}>Today ({pStats.lastUpdated || 'Steamworks'})</Text>
-            <View style={styles.todayRow}>
-              <Text style={styles.todayLabel}>{isDemo || isPlaytest ? 'Complimentary Units' : 'New Units'}</Text>
-              <Text style={styles.todayVal}>
-                {pStats.todayComplimentaryUnits || 0}
-              </Text>
-            </View>
-            <View style={styles.todayRow}>
-              <Text style={styles.todaySubLabel}>- {metrics.gameName} (no cost)</Text>
-              <Text style={styles.todayVal}>
-                {pStats.todayComplimentaryUnits || 0}
-              </Text>
-            </View>
-            <View style={[styles.todayRow, styles.todayBorderTop]}>
-              <Text style={styles.todayLabelBold}>Total units</Text>
-              <Text style={styles.todayValBold}>
-                {pStats.todayTotalUnits || 0}
-              </Text>
-            </View>
-            <View style={styles.todayRow}>
-              <Text style={styles.todayLabelBold}>Total revenue</Text>
-              <Text style={styles.todayValBold}>${pStats.todayTotalRevenue || 0}</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* 2. CANLI STEAM OYUNCU SAYISI (CCU) KARTI */}
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <View style={styles.pulseDot} />
-              <Text style={styles.cardTitle}>Canlı Eşzamanlı Oyuncu (CCU)</Text>
-            </View>
-            <TouchableOpacity onPress={onRefresh} style={styles.refreshIconBtn}>
-              <Ionicons name="refresh" size={14} color={COLORS.textMuted} />
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.mainNumberRow}>
-            <Text style={styles.bigNumber}>{metrics.ccu.current}</Text>
-            <Text style={styles.ccuOnlineLabel}>Şu an oyunda</Text>
-          </View>
-
-          <View style={styles.ccuStatsRow}>
-            <View style={styles.ccuStatBox}>
-              <Text style={styles.ccuStatLabel}>24 Saatlik Zirve</Text>
-              <Text style={styles.ccuStatVal}>{metrics.ccu.peak24h}</Text>
-            </View>
-            <View style={styles.dividerVertical} />
-            <View style={styles.ccuStatBox}>
-              <Text style={styles.ccuStatLabel}>Tüm Zamanlar Zirvesi</Text>
-              <Text style={styles.ccuStatVal}>{metrics.ccu.allTimePeak}</Text>
-            </View>
-            <View style={styles.dividerVertical} />
-            <View style={styles.ccuStatBox}>
-              <Text style={styles.ccuStatLabel}>Durum</Text>
-              <Text style={[styles.ccuStatVal, { color: metrics.ccu.current > 0 ? COLORS.accent : COLORS.textMuted }]}>
-                {metrics.ccu.current > 0 ? 'Aktif' : 'Beklemede'}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* 3. SENARYO A: EĞER DEMO İSE -> DEMO DÖNÜŞÜM & PERFORMANS */}
-        {isDemo && metrics.demoStats && (
-          <>
-            {/* Demo ➔ Ana Oyun Dönüşüm Köprüsü */}
-            <View style={[styles.card, { borderColor: 'rgba(19, 222, 200, 0.3)' }]}>
-              <View style={styles.cardHeader}>
-                <Text style={styles.cardTitle}>Demo ➔ Wishlist Dönüşüm Oranı</Text>
-                <View style={styles.accentBadge}>
-                  <Text style={styles.accentBadgeText}>%{metrics.demoStats.demoToWishlistRate}</Text>
+            {isDemo && metrics.demoStats && (
+              <View style={styles.card}>
+                <View style={styles.cardTitleRow}>
+                  <Text style={styles.cardTitle}>Demo ➔ Ana Oyun İstek Oranı</Text>
+                  <Text style={styles.accentValue}>%{metrics.demoStats.demoToWishlistRate}</Text>
                 </View>
-              </View>
-
-              <Text style={styles.bridgeDescription}>
-                Demoyu deneyen oyuncuların ana oyunu istek listesine ekleme başarısı:
-              </Text>
-
-              <View style={styles.conversionBarTrack}>
-                <View
-                  style={[styles.conversionBarFill, { width: `${metrics.demoStats.demoToWishlistRate}%` }]}
-                />
-              </View>
-
-              <View style={styles.metricThreeCol}>
-                <View style={styles.metricCol}>
-                  <Text style={styles.metricLabelSmall}>Toplam Demo Lisansı</Text>
-                  <Text style={styles.metricValMedium}>{metrics.demoStats.totalDownloads.toLocaleString()}</Text>
-                </View>
-                <View style={styles.metricCol}>
-                  <Text style={styles.metricLabelSmall}>Medyan Süre</Text>
-                  <Text style={styles.metricValMedium}>{metrics.demoStats.avgDemoPlayMinutes} dk</Text>
-                </View>
-                <View style={styles.metricCol}>
-                  <Text style={styles.metricLabelSmall}>Benzersiz Oyuncu</Text>
-                  <Text style={[styles.metricValMedium, { color: COLORS.accent }]}>
-                    {metrics.demoStats.uniqueUsers.toLocaleString()}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            {/* Demo Haftalık Oyuncu Trendi */}
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Haftalık Demo Oyuncu Akışı</Text>
-              <View style={styles.barChartRow}>
-                {metrics.trendHistory.map((item, idx) => {
-                  const heightPercent = Math.min(100, Math.max(15, (item.count / 60) * 100));
-                  return (
-                    <View key={idx} style={styles.barCol}>
-                      <View style={styles.barTrack}>
-                        <View style={[styles.barFill, { height: `${heightPercent}%` }]} />
-                      </View>
-                      <Text style={styles.barLabel}>{item.label}</Text>
-                    </View>
-                  );
-                })}
-              </View>
-            </View>
-          </>
-        )}
-
-        {/* 4. SENARYO B: EĞER ÇIKIŞ ÖNCESİ (YAKINDA) İSE -> WISHLIST & ÇIKIŞ BEKLENTİSİ */}
-        {isUnreleased && (
-          <>
-            {/* Wishlist Büyüme Kartı */}
-            <View style={styles.card}>
-              <View style={styles.cardHeader}>
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Text style={styles.cardTitle}>Toplam Wishlist (İstek Listesi)</Text>
-                  {metrics.wishlist.isEstimated ? (
-                    <View style={styles.microBadge}>
-                      <Text style={styles.microBadgeText}>Tahmini</Text>
-                    </View>
-                  ) : (
-                    <View style={[styles.microBadge, { backgroundColor: COLORS.accentSoft, borderColor: COLORS.accent }]}>
-                      <Text style={[styles.microBadgeText, { color: COLORS.accent }]}>Canlı Partner</Text>
-                    </View>
-                  )}
-                </View>
-                <View style={styles.accentBadge}>
-                  <Text style={styles.accentBadgeText}>+{metrics.wishlist.dailyChange} bugün</Text>
-                </View>
-              </View>
-
-              <View style={styles.mainNumberRow}>
-                <Text style={styles.bigNumber}>{metrics.wishlist.total.toLocaleString()}</Text>
-                <Text style={styles.subGrowthText}>Haftalık +{metrics.wishlist.weeklyChange}</Text>
-              </View>
-
-              {/* Çıkış Hedefi (Örn: 20,000 Wishlist) */}
-              <View style={styles.goalRow}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-                  <Text style={styles.goalLabel}>Lansman Hedefi: 20.000</Text>
-                  <Text style={styles.goalPercent}>
-                    %{Math.round((metrics.wishlist.total / 20000) * 100)} Tamamlandı
-                  </Text>
-                </View>
-                <View style={styles.conversionBarTrack}>
+                <View style={styles.progressTrack}>
                   <View
                     style={[
-                      styles.conversionBarFill,
-                      { width: `${Math.min(100, (metrics.wishlist.total / 20000) * 100)}%` },
+                      styles.progressFill,
+                      { width: `${Math.min(100, metrics.demoStats.demoToWishlistRate)}%` },
                     ]}
                   />
                 </View>
+                <Text style={styles.cardSubtle}>
+                  {metrics.units.lifetimeFreeLicenses.toLocaleString()} toplam demo lisansı üzerinden
+                </Text>
               </View>
+            )}
 
-              {/* Haftalık Trend Barı */}
-              <View style={styles.barChartRow}>
-                {metrics.trendHistory.map((item, idx) => {
-                  const base = Math.max(0, metrics.wishlist.total - 1000);
-                  const ratio = Math.max(0.2, (item.count - base) / 1000);
-                  return (
-                    <View key={idx} style={styles.barCol}>
-                      <View style={styles.barTrack}>
-                        <View style={[styles.barFill, { height: `${Math.min(100, ratio * 100)}%` }]} />
+            {metrics.trendHistory.length > 0 && (
+              <View style={styles.card}>
+                <View style={styles.cardTitleRow}>
+                  <Text style={styles.cardTitle}>{trendTitle}</Text>
+                  <Text style={styles.cardSubtle}>Günlük</Text>
+                </View>
+                <View style={styles.barChartRow}>
+                  {metrics.trendHistory.map((item, idx) => {
+                    const pct = item.count > 0 ? Math.max(12, Math.round((item.count / trendMax) * 100)) : 6;
+                    return (
+                      <View key={`${item.label}-${idx}`} style={styles.barCol}>
+                        <Text style={styles.barCountText}>{item.count}</Text>
+                        <View style={styles.barTrack}>
+                          <View
+                            style={[
+                              styles.barFill,
+                              {
+                                height: `${pct}%`,
+                                opacity: item.count > 0 ? 1 : 0.25,
+                              },
+                            ]}
+                          />
+                        </View>
+                        <Text style={styles.barLabel}>{item.label}</Text>
                       </View>
-                      <Text style={styles.barLabel}>{item.label}</Text>
-                    </View>
-                  );
-                })}
-              </View>
-            </View>
-          </>
-        )}
-
-        {/* 5. SENARYO C: EĞER PLAYTEST İSE -> KAPALI TEST VE AKTİVASYON DETAYLARI */}
-        {isPlaytest && (
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Ionicons name="shield-checkmark" size={18} color="#f5a623" style={{ marginRight: 6 }} />
-                <Text style={styles.cardTitle}>Playtest Kapalı Beta Durumu</Text>
-              </View>
-              <View style={[styles.microBadge, { backgroundColor: 'rgba(245, 166, 35, 0.15)', borderColor: '#f5a623' }]}>
-                <Text style={[styles.microBadgeText, { color: '#f5a623' }]}>Steam Key / Beta</Text>
-              </View>
-            </View>
-
-            <View style={styles.twoColGrid}>
-              <View style={styles.subMetricBox}>
-                <Text style={styles.metricLabel}>Aktif Test Lisansı (Paket 1493940)</Text>
-                <Text style={[styles.metricValue, { color: COLORS.accent }]}>
-                  {pStats.lifetimeTotalUnits || 0}
-                </Text>
-                <Text style={styles.metricSub}>Gross activations</Text>
-              </View>
-
-              <View style={styles.subMetricBox}>
-                <Text style={styles.metricLabel}>Benzersiz Testçi</Text>
-                <Text style={styles.metricValue}>{pStats.lifetimeUniqueUsers || 0}</Text>
-                <Text style={styles.metricSub}>Tüm zamanlar tekil kullanıcı</Text>
-              </View>
-            </View>
-          </View>
-        )}
-
-        {/* 6. SENARYO D: EĞER YAYINLANDI İSE -> GERÇEK GELİR VE SATIŞLAR */}
-        {isReleased && (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Satış & Hakediş Dökümü</Text>
-
-            <View style={styles.twoColGrid}>
-              <View style={styles.subMetricBox}>
-                <Text style={styles.metricLabel}>Net Gelir (Tahmini)</Text>
-                <Text style={[styles.metricValue, { color: COLORS.accent }]}>
-                  ${metrics.sales.netRevenueUSD.toLocaleString()}
-                </Text>
-                <Text style={styles.metricSub}>Tüm kesintiler sonrası</Text>
-              </View>
-
-              <View style={styles.subMetricBox}>
-                <Text style={styles.metricLabel}>Satılan Kopya</Text>
-                <Text style={styles.metricValue}>{metrics.sales.unitsSold.toLocaleString()}</Text>
-                <Text style={styles.metricSub}>%{metrics.sales.refundRate} iade oranı</Text>
-              </View>
-            </View>
-          </View>
-        )}
-
-        {/* 6. GERÇEK STEAM İNCELEME KARTI (HER DURUMDA) */}
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <Text style={styles.cardTitle}>Steam Oyuncu İncelemeleri</Text>
-            <Text style={[styles.reviewStatusBadge, { color: metrics.reviews.total > 0 ? COLORS.accent : COLORS.textMuted }]}>
-              {metrics.reviews.status}
-            </Text>
-          </View>
-
-          <View style={styles.twoColGrid}>
-            <View style={styles.subMetricBox}>
-              <Text style={styles.metricLabel}>Toplam İnceleme</Text>
-              <Text style={styles.metricValue}>{metrics.reviews.total}</Text>
-              <Text style={styles.metricSub}>
-                {metrics.reviews.totalPositive} Pozitif / {metrics.reviews.totalNegative} Negatif
-              </Text>
-            </View>
-
-            <View style={styles.subMetricBox}>
-              <Text style={styles.metricLabel}>Olumlu Oranı</Text>
-              <Text style={[styles.metricValue, { color: metrics.reviews.positivePercent >= 70 ? COLORS.accent : COLORS.ocean }]}>
-                {metrics.reviews.total > 0 ? `%${metrics.reviews.positivePercent}` : '—'}
-              </Text>
-              <Text style={styles.metricSub}>Steam onaylı kullanıcılar</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* 7. BÖLGESEL İLGİ DAĞILIMI (TOP ÜLKELER) */}
-        <View style={styles.card}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={styles.cardTitle}>Bölgesel İlgi Dağılımı</Text>
-            <View style={styles.microBadge}>
-              <Text style={styles.microBadgeText}>Steamworks Canlı</Text>
-            </View>
-          </View>
-          <Text style={styles.regionDesc}>
-            {isDemo
-              ? 'Demoyu en çok oynayan ülkeler (İstek listesi ana oyuna aktarılır):'
-              : 'Steamworks resmi tüm zamanlar istek listesi (Wishlist) dağılımı:'}
-          </Text>
-
-          {metrics.regions && metrics.regions.length > 0 ? (
-            metrics.regions.slice(0, 10).map((reg) => (
-              <View key={reg.code} style={styles.regionRow}>
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-                    <Text style={styles.regionCountry}>
-                      {reg.country}{' '}
-                      <Text style={{ color: COLORS.accent, fontSize: 11, fontWeight: '700' }}>
-                        • {reg.sales} İstek
-                      </Text>
-                    </Text>
-                    <Text style={styles.regionPercent}>%{reg.percent}</Text>
-                  </View>
-                  <View style={styles.regionTrack}>
-                    <View style={[styles.regionFill, { width: `${Math.min(100, Math.max(3, reg.percent))}%` }]} />
-                  </View>
+                    );
+                  })}
                 </View>
               </View>
-            ))
-          ) : (
-            <Text style={{ color: COLORS.textMuted, fontStyle: 'italic', marginTop: 8 }}>
-              Bölgesel veriler yükleniyor...
-            </Text>
-          )}
-        </View>
+            )}
+
+            {/* Oyun Türüne Özel Temiz Steamworks Tablosu */}
+            <View style={styles.card}>
+              <View style={styles.cardTitleRow}>
+                <Text style={styles.cardTitle}>{tableTitle}</Text>
+                {activeGame.id === 'echophobia_main' && demoGame && (
+                  <TouchableOpacity onPress={() => selectGame(demoGame.id)}>
+                    <Text style={styles.switchDemoText}>Demo&apos;ya Geç →</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              {detailRows.map((row, idx) => (
+                <View
+                  key={row.label}
+                  style={[styles.detailRow, idx === detailRows.length - 1 && { borderBottomWidth: 0 }]}
+                >
+                  <Text style={styles.detailLabel}>{row.label}</Text>
+                  <Text
+                    style={[
+                      styles.detailVal,
+                      row.highlight ? { color: row.highlight, fontWeight: '700' } : undefined,
+                    ]}
+                  >
+                    {row.value}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
+
+        {/* 5B. BÖLGESEL İLGİ & DİL PANELİ */}
+        {effectiveTab === 'regions' && (
+          <View style={{ gap: 14 }}>
+            <View style={styles.card}>
+              <View style={styles.cardTitleRow}>
+                <Text style={styles.cardTitle}>{regionTitle}</Text>
+                <Text style={styles.cardSubtle}>İlk 10 Ülke</Text>
+              </View>
+              {metrics.regions && metrics.regions.length > 0 ? (
+                <View style={{ gap: 12, marginTop: 6 }}>
+                  {metrics.regions.slice(0, 10).map((reg) => (
+                    <View key={reg.code}>
+                      <View style={styles.regionTop}>
+                        <Text style={styles.regionName}>{reg.country}</Text>
+                        <Text style={styles.regionStats}>
+                          {reg.sales.toLocaleString()} {regionUnitLabel}  •{' '}
+                          <Text style={{ color: COLORS.accent }}>%{reg.percent}</Text>
+                        </Text>
+                      </View>
+                      <View style={styles.progressTrack}>
+                        <View
+                          style={[
+                            styles.progressFill,
+                            { width: `${Math.min(100, Math.max(4, reg.percent))}%` },
+                          ]}
+                        />
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <Text style={styles.emptyText}>Bu oyun için bölgesel veri bulunamadı.</Text>
+              )}
+            </View>
+
+            {/* Çıkış öncesi oyunda canlı Dil Dağılımı */}
+            {isUnreleased && metrics.wishlist.languages.length > 0 && (
+              <View style={styles.card}>
+                <View style={styles.cardTitleRow}>
+                  <Text style={styles.cardTitle}>Dil Tercihi Dağılımı</Text>
+                  <Text style={styles.cardSubtle}>Canlı Wishlist</Text>
+                </View>
+                <View style={{ gap: 10, marginTop: 4 }}>
+                  {metrics.wishlist.languages.map((lang) => (
+                    <View key={lang.name}>
+                      <View style={styles.regionTop}>
+                        <Text style={styles.regionName}>{lang.name}</Text>
+                        <Text style={styles.regionStats}>
+                          {lang.count}  •  <Text style={{ color: COLORS.accent }}>%{lang.percent}</Text>
+                        </Text>
+                      </View>
+                      <View style={styles.progressTrack}>
+                        <View
+                          style={[
+                            styles.progressFill,
+                            {
+                              width: `${Math.min(100, Math.max(4, lang.percent))}%`,
+                              backgroundColor: COLORS.ocean,
+                            },
+                          ]}
+                        />
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )}
+          </View>
+        )}
+
+        {/* 5C. İNCELEMELER PANELİ */}
+        {effectiveTab === 'reviews' && !isPlaytest && (
+          <View style={styles.card}>
+            <View style={styles.cardTitleRow}>
+              <Text style={styles.cardTitle}>Oyuncu İncelemeleri</Text>
+              <Text style={styles.accentValue}>{metrics.reviews.status}</Text>
+            </View>
+
+            <View style={styles.reviewMetricsRow}>
+              <View style={styles.reviewBox}>
+                <Text style={styles.reviewNum}>{metrics.reviews.total}</Text>
+                <Text style={styles.reviewLbl}>Toplam</Text>
+              </View>
+              <View style={styles.reviewBox}>
+                <Text style={[styles.reviewNum, { color: COLORS.success }]}>
+                  {metrics.reviews.totalPositive}
+                </Text>
+                <Text style={styles.reviewLbl}>Pozitif</Text>
+              </View>
+              <View style={styles.reviewBox}>
+                <Text style={[styles.reviewNum, { color: COLORS.danger }]}>
+                  {metrics.reviews.totalNegative}
+                </Text>
+                <Text style={styles.reviewLbl}>Negatif</Text>
+              </View>
+            </View>
+
+            {metrics.reviews.total > 0 && (
+              <View style={{ marginTop: 14 }}>
+                <View style={styles.progressTrack}>
+                  <View
+                    style={[
+                      styles.progressFill,
+                      {
+                        width: `${metrics.reviews.positivePercent}%`,
+                        backgroundColor: COLORS.success,
+                      },
+                    ]}
+                  />
+                </View>
+                <Text style={styles.cardSubtle}>
+                  Onaylı Steam kullanıcılarının %{metrics.reviews.positivePercent}&apos;i olumlu değerlendirdi
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
+
+        {/* 6. GRAFİK MERKEZİ KISAYOLU */}
+        <TouchableOpacity
+          style={styles.analyticsLinkRow}
+          activeOpacity={0.8}
+          onPress={() => router.push('/analytics')}
+        >
+          <View style={styles.apiPromptLeft}>
+            <Ionicons name="bar-chart-outline" size={16} color={COLORS.accent} />
+            <Text style={styles.analyticsLinkTitle}>Detaylı Analiz Grafiklerini Görüntüle</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+        </TouchableOpacity>
       </ScrollView>
     </View>
   );
@@ -642,249 +750,263 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    gap: 10,
   },
   loadingText: {
-    color: COLORS.textMuted,
-    fontSize: 13,
-    marginTop: 10,
+    color: COLORS.textSecondary,
+    fontSize: 12.5,
+  },
+  retryBtn: {
+    marginTop: 6,
+    backgroundColor: COLORS.accentSoft,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+  retryBtnText: {
+    color: COLORS.accent,
+    fontSize: 12.5,
+    fontWeight: '700',
   },
   scrollContent: {
-    padding: 16,
-    paddingBottom: 40,
+    paddingHorizontal: 18,
+    paddingTop: 8,
+    paddingBottom: 42,
+    gap: 14,
   },
-  syncBanner: {
-    backgroundColor: COLORS.accentSoft,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+  toastRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 12,
+    backgroundColor: COLORS.bgCard,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
   },
-  syncBannerText: {
+  toastText: {
     color: COLORS.accent,
     fontSize: 12,
     fontWeight: '600',
   },
   heroCard: {
-    borderRadius: 16,
-    overflow: 'hidden',
     backgroundColor: COLORS.bgCard,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: COLORS.borderSubtle,
+    borderRadius: 20,
+    overflow: 'hidden',
   },
-  heroBanner: {
+  heroImage: {
     width: '100%',
-    height: 120,
-    backgroundColor: '#0c1b26',
+    height: 132,
+    resizeMode: 'cover',
   },
-  placeholderBanner: {
+  heroPlaceholder: {
+    backgroundColor: COLORS.bgCardSubtle,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  heroOverlayContent: {
-    padding: 14,
+  heroBody: {
+    padding: 16,
   },
-  heroTopRow: {
+  heroTopLine: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 8,
   },
-  statusPillBadge: {
+  statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
   },
   statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    marginRight: 6,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
-  statusPillText: {
-    color: COLORS.textPrimary,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  storeLinkBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  storeLinkText: {
-    color: COLORS.textPrimary,
+  statusText: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
+  },
+  heroIcons: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  softIconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: COLORS.bgCardSubtle,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   heroTitle: {
     color: COLORS.textPrimary,
     fontSize: 20,
     fontWeight: '800',
+    letterSpacing: 0.2,
+  },
+  heroMeta: {
+    color: COLORS.textMuted,
+    fontSize: 11.5,
+    marginTop: 3,
+  },
+  apiPromptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.bgCard,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 14,
+  },
+  apiPromptLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    flex: 1,
+  },
+  apiPromptText: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    flex: 1,
+  },
+  liveChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.bgCardSubtle,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  liveChipText: {
+    color: COLORS.textSecondary,
+    fontSize: 11.5,
+    fontWeight: '500',
+    flex: 1,
+  },
+  kpiGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  kpiTile: {
+    width: '48%',
+    flexGrow: 1,
+    backgroundColor: COLORS.bgCard,
+    borderRadius: 18,
+    padding: 15,
+  },
+  kpiHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+    gap: 6,
+  },
+  kpiLabel: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+    flex: 1,
+  },
+  kpiValue: {
+    color: COLORS.textPrimary,
+    fontSize: 24,
+    fontWeight: '800',
     letterSpacing: -0.3,
   },
-  heroSubText: {
+  kpiSub: {
     color: COLORS.textMuted,
-    fontSize: 11,
-    marginTop: 2,
+    fontSize: 10.5,
+    marginTop: 4,
+  },
+  segmentWrap: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.bgCardSubtle,
+    borderRadius: 14,
+    padding: 4,
+    gap: 4,
+  },
+  segmentBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  segmentBtnActive: {
+    backgroundColor: COLORS.bgCard,
+  },
+  segmentText: {
+    color: COLORS.textMuted,
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  segmentTextActive: {
+    color: COLORS.accent,
+    fontWeight: '700',
   },
   card: {
     backgroundColor: COLORS.bgCard,
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 16,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: COLORS.borderSubtle,
   },
-  cardHeader: {
+  cardTitleRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
   },
   cardTitle: {
     color: COLORS.textPrimary,
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: '700',
   },
-  refreshIconBtn: {
-    padding: 4,
-  },
-  mainNumberRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    marginBottom: 14,
-  },
-  bigNumber: {
-    color: COLORS.textPrimary,
-    fontSize: 32,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-  },
-  ccuOnlineLabel: {
-    color: COLORS.accent,
-    fontSize: 12,
-    fontWeight: '600',
-    marginLeft: 8,
-  },
-  subGrowthText: {
-    color: COLORS.accent,
-    fontSize: 12,
-    fontWeight: '600',
-    marginLeft: 8,
-  },
-  pulseDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: COLORS.accent,
-    marginRight: 8,
-  },
-  ccuStatsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.bgCardSubtle,
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-  },
-  ccuStatBox: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  ccuStatLabel: {
+  cardSubtle: {
     color: COLORS.textMuted,
-    fontSize: 10,
-    fontWeight: '500',
+    fontSize: 11.5,
+    marginTop: 6,
   },
-  ccuStatVal: {
-    color: COLORS.textPrimary,
-    fontSize: 14,
-    fontWeight: '700',
-    marginTop: 2,
-  },
-  dividerVertical: {
-    width: 1,
-    height: 24,
-    backgroundColor: COLORS.borderSubtle,
-  },
-  accentBadge: {
-    backgroundColor: COLORS.accentSoft,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  accentBadgeText: {
+  accentValue: {
     color: COLORS.accent,
-    fontSize: 11,
+    fontSize: 13.5,
     fontWeight: '700',
   },
-  bridgeDescription: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    marginBottom: 10,
-  },
-  conversionBarTrack: {
-    height: 8,
+  progressTrack: {
+    height: 7,
     borderRadius: 4,
-    backgroundColor: COLORS.borderSubtle,
+    backgroundColor: COLORS.bgCardSubtle,
     overflow: 'hidden',
-    marginBottom: 14,
   },
-  conversionBarFill: {
+  progressFill: {
     height: '100%',
-    backgroundColor: COLORS.accent,
     borderRadius: 4,
-  },
-  metricThreeCol: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  metricCol: {
-    flex: 1,
-    backgroundColor: COLORS.bgCardSubtle,
-    borderRadius: 10,
-    padding: 10,
-    alignItems: 'center',
-  },
-  metricLabelSmall: {
-    color: COLORS.textMuted,
-    fontSize: 10,
-    fontWeight: '500',
-    textAlign: 'center',
-  },
-  metricValMedium: {
-    color: COLORS.textPrimary,
-    fontSize: 14,
-    fontWeight: '700',
-    marginTop: 4,
+    backgroundColor: COLORS.accent,
   },
   barChartRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'flex-end',
-    height: 90,
-    paddingTop: 10,
+    height: 106,
+    gap: 8,
+    marginTop: 4,
   },
   barCol: {
     flex: 1,
     alignItems: 'center',
     height: '100%',
-    justifyContent: 'flex-end',
+  },
+  barCountText: {
+    color: COLORS.textSecondary,
+    fontSize: 9.5,
+    fontWeight: '600',
+    marginBottom: 4,
   },
   barTrack: {
-    width: 14,
-    height: 60,
-    backgroundColor: COLORS.borderSubtle,
+    flex: 1,
+    width: '64%',
+    backgroundColor: COLORS.bgCardSubtle,
     borderRadius: 6,
     justifyContent: 'flex-end',
     overflow: 'hidden',
@@ -897,280 +1019,89 @@ const styles = StyleSheet.create({
   barLabel: {
     color: COLORS.textMuted,
     fontSize: 10,
+    fontWeight: '600',
     marginTop: 6,
   },
-  goalRow: {
-    marginBottom: 12,
-  },
-  goalLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 11,
-    fontWeight: '500',
-  },
-  goalPercent: {
+  switchDemoText: {
     color: COLORS.accent,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  projDesc: {
-    color: COLORS.textSecondary,
     fontSize: 12,
-    marginBottom: 12,
+    fontWeight: '600',
   },
-  twoColGrid: {
+  detailRow: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderSubtle,
     gap: 10,
   },
-  subMetricBox: {
-    flex: 1,
-    backgroundColor: COLORS.bgCardSubtle,
-    borderRadius: 12,
-    padding: 12,
-  },
-  metricLabel: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-    fontWeight: '500',
-  },
-  metricValue: {
-    color: COLORS.textPrimary,
-    fontSize: 17,
-    fontWeight: '700',
-    marginTop: 4,
-  },
-  metricSub: {
-    color: COLORS.textMuted,
-    fontSize: 10,
-    marginTop: 2,
-  },
-  reviewStatusBadge: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  regionDesc: {
+  detailLabel: {
     color: COLORS.textSecondary,
-    fontSize: 11,
-    marginBottom: 10,
+    fontSize: 12.5,
+    flex: 1,
   },
-  regionRow: {
-    marginBottom: 10,
-  },
-  regionCountry: {
-    color: COLORS.textPrimary,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  regionPercent: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-    fontWeight: '500',
-  },
-  regionTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: COLORS.borderSubtle,
-    overflow: 'hidden',
-  },
-  regionFill: {
-    height: '100%',
-    backgroundColor: COLORS.ocean,
-    borderRadius: 3,
-  },
-  apiPromptCard: {
-    backgroundColor: '#0c1b26',
-    borderRadius: 14,
-    padding: 12,
-    marginBottom: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(19, 222, 200, 0.3)',
-  },
-  apiPromptIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: 'rgba(19, 222, 200, 0.15)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  apiPromptTitle: {
+  detailVal: {
     color: COLORS.textPrimary,
     fontSize: 13,
-    fontWeight: '700',
-  },
-  apiPromptText: {
-    color: COLORS.textSecondary,
-    fontSize: 10.5,
-    marginTop: 2,
-    lineHeight: 14,
-  },
-  apiPromptBtn: {
-    backgroundColor: COLORS.accent,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginLeft: 8,
-  },
-  apiPromptBtnText: {
-    color: '#06090E',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  apiLiveBadge: {
-    backgroundColor: 'rgba(19, 222, 200, 0.12)',
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    marginBottom: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(19, 222, 200, 0.35)',
-  },
-  apiLiveText: {
-    color: COLORS.accent,
-    fontSize: 11,
     fontWeight: '600',
-  },
-  microBadge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    marginLeft: 6,
-    borderWidth: 1,
-    borderColor: COLORS.borderSubtle,
-  },
-  microBadgeText: {
-    color: COLORS.textMuted,
-    fontSize: 9,
-    fontWeight: '600',
-  },
-  // STEAMWORKS PARTNER DASHBOARD STİLLERİ
-  steamworksCard: {
-    backgroundColor: '#171f26',
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#2a3a47',
-  },
-  steamworksHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  steamworksTitle: {
-    color: '#dcdedf',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  rainbowBar: {
-    flexDirection: 'row',
-    height: 4,
-    borderRadius: 2,
-    overflow: 'hidden',
-    marginVertical: 10,
-    gap: 2,
-  },
-  rainbowSegment: {
-    flex: 1,
-    height: '100%',
-  },
-  steamworksTable: {
-    backgroundColor: '#101820',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#1e2b37',
-    overflow: 'hidden',
-  },
-  tableRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderBottomWidth: 1,
-    borderBottomColor: '#18222b',
-  },
-  tableRowAlt: {
-    backgroundColor: '#131d26',
-  },
-  tableLabel: {
-    color: '#8f98a0',
-    fontSize: 11,
-    flex: 1,
-  },
-  tableVal: {
-    color: '#c6d4df',
-    fontSize: 11,
     textAlign: 'right',
   },
-  tableLink: {
-    color: '#67c1f5',
-    fontSize: 10,
-  },
-  recentBarRow: {
-    marginTop: 10,
-    marginBottom: 4,
-  },
-  recentBarLabel: {
-    color: '#8f98a0',
-    fontSize: 9.5,
-  },
-  recentActive: {
-    color: '#67c1f5',
-    fontWeight: '700',
-  },
-  todayBox: {
-    backgroundColor: '#101820',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#1e2b37',
-    padding: 10,
-    marginTop: 6,
-  },
-  todayHeader: {
-    color: '#c6d4df',
-    fontSize: 11,
-    fontWeight: '700',
-    marginBottom: 6,
-  },
-  todayRow: {
+  regionTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginVertical: 2,
+    alignItems: 'center',
+    marginBottom: 5,
   },
-  todayLabel: {
-    color: '#8f98a0',
-    fontSize: 11,
+  regionName: {
+    color: COLORS.textPrimary,
+    fontSize: 13,
+    fontWeight: '600',
   },
-  todaySubLabel: {
-    color: '#67c1f5',
-    fontSize: 10.5,
-    marginLeft: 6,
+  regionStats: {
+    color: COLORS.textMuted,
+    fontSize: 11.5,
+    fontWeight: '600',
   },
-  todayBorderTop: {
-    borderTopWidth: 1,
-    borderTopColor: '#253542',
+  emptyText: {
+    color: COLORS.textMuted,
+    fontSize: 12,
+    marginTop: 6,
+  },
+  reviewMetricsRow: {
+    flexDirection: 'row',
+    gap: 10,
     marginTop: 4,
-    paddingTop: 4,
   },
-  todayLabelBold: {
-    color: '#dcdedf',
-    fontSize: 11,
-    fontWeight: '700',
+  reviewBox: {
+    flex: 1,
+    backgroundColor: COLORS.bgCardSubtle,
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
   },
-  todayVal: {
-    color: '#c6d4df',
-    fontSize: 11,
+  reviewNum: {
+    color: COLORS.textPrimary,
+    fontSize: 20,
+    fontWeight: '800',
   },
-  todayValBold: {
-    color: '#ffffff',
+  reviewLbl: {
+    color: COLORS.textMuted,
     fontSize: 11,
-    fontWeight: '700',
+    marginTop: 3,
+  },
+  analyticsLinkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.bgCard,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 16,
+  },
+  analyticsLinkTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 13,
+    fontWeight: '600',
   },
 });

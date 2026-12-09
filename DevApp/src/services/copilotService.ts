@@ -92,7 +92,7 @@ export function generateCopilotResponse(
         items: [
           { label: 'Anlık', value: ccu.current, color: COLORS.accent },
           { label: '24s Pik', value: ccu.peak24h, color: COLORS.ocean },
-          { label: 'Tüm Zmn', value: ccu.allTimePeak, color: '#f5a623' },
+          { label: 'Tüm Zmn', value: ccu.allTimePeak, color: COLORS.warning },
         ],
       },
     };

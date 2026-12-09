@@ -88,7 +88,7 @@ export default function MoreScreen() {
 
   const onlineDotColor =
     user?.onlineState === 'in-game'
-      ? '#90ba3c'
+      ? COLORS.success
       : user?.onlineState === 'online'
       ? COLORS.accent
       : COLORS.textMuted;
@@ -273,10 +273,10 @@ export default function MoreScreen() {
               disabled={testingKey}
             >
               {testingKey ? (
-                <ActivityIndicator size="small" color="#06090E" />
+                <ActivityIndicator size="small" color={COLORS.bgDark} />
               ) : (
                 <>
-                  <Ionicons name="checkmark" size={15} color="#06090E" />
+                  <Ionicons name="checkmark" size={15} color={COLORS.bgDark} />
                   <Text style={styles.saveKeyBtnText}>Test Et & Bağla</Text>
                 </>
               )}
@@ -573,7 +573,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   saveKeyBtnText: {
-    color: '#06090E',
+    color: COLORS.bgDark,
     fontSize: 12,
     fontWeight: '700',
     marginLeft: 4,
