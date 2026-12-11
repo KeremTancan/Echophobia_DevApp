@@ -386,6 +386,7 @@ export default function DevTasksScreen() {
                 placeholder="Örn: Lobby ses çakışması düzeltmesi"
                 placeholderTextColor={COLORS.textMuted}
                 value={titleInput}
+                maxLength={120}
                 onChangeText={(t) => {
                   setTitleInput(t);
                   if (formError) setFormError(null);
@@ -399,6 +400,7 @@ export default function DevTasksScreen() {
                 placeholderTextColor={COLORS.textMuted}
                 value={descInput}
                 onChangeText={setDescInput}
+                maxLength={500}
                 multiline
               />
 

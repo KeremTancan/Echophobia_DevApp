@@ -95,7 +95,8 @@ export default function HeaderBar() {
   }, []);
 
   const handleAppIdChange = (text: string) => {
-    setNewAppId(text);
+    const digitsOnly = text.replace(/[^0-9]/g, '').slice(0, 10);
+    setNewAppId(digitsOnly);
     setIsOwnershipVerified(false);
     setVerifyMessage(null);
     setVerifyError(null);
@@ -527,6 +528,7 @@ export default function HeaderBar() {
                       placeholderTextColor={COLORS.textMuted}
                       value={newName}
                       onChangeText={setNewName}
+                      maxLength={80}
                     />
 
                     <Text style={styles.inputLabel}>Oyun Türü</Text>
@@ -536,6 +538,7 @@ export default function HeaderBar() {
                       placeholderTextColor={COLORS.textMuted}
                       value={newGenre}
                       onChangeText={setNewGenre}
+                      maxLength={80}
                     />
 
                     <Text style={styles.inputLabel}>Steam Yayın Türü</Text>

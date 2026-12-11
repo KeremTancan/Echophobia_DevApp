@@ -142,6 +142,34 @@ function getKeyTag(apiKey: string): string {
   return clean.slice(-8).toLowerCase();
 }
 
+/**
+ * Steamworks API anahtarı biçim doğrulaması (en az 16, en fazla 64 alfanümerik karakter).
+ */
+export function isValidSteamApiKeyFormat(key?: string): boolean {
+  if (!key) return false;
+  return /^[A-Za-z0-9]{16,64}$/.test(key.trim());
+}
+
+/**
+ * Çıkış yapıldığında veya API anahtarı değiştiğinde cihazdaki yerel Partner finansal/wishlist
+ * önbelleklerini güvenli biçimde temizler.
+ */
+export async function clearPartnerLocalCaches(): Promise<void> {
+  try {
+    const keys = await AsyncStorage.getAllKeys();
+    const partnerKeys = keys.filter(
+      (k) =>
+        k.startsWith('@steam_partner_sales_cache_') ||
+        k.startsWith('@steam_wishlist_cache_')
+    );
+    if (partnerKeys.length > 0) {
+      await AsyncStorage.multiRemove(partnerKeys);
+    }
+  } catch {
+    // Temizleme hatası uygulamayı bloklamaz
+  }
+}
+
 function getDayLabelFromIso(isoDate: string): string {
   const parts = isoDate.split('-').map(Number);
   const d = new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
@@ -1016,10 +1044,11 @@ export async function testSteamworksApiKey(key: string): Promise<{
   isFinancialKey?: boolean;
   partnerIdentity?: PartnerIdentity;
 }> {
-  if (!key || key.trim().length < 16) {
+  if (!isValidSteamApiKeyFormat(key)) {
     return {
       success: false,
-      message: 'Geçersiz anahtar: Steamworks Financial Web API Key en az 16-32 karakter olmalıdır.',
+      message:
+        'Geçersiz anahtar biçimi: Steamworks Financial Web API Key yalnızca harf ve rakamlardan oluşan 16-64 karakter olmalıdır.',
     };
   }
 
@@ -1125,8 +1154,8 @@ export async function lookupSteamAppInfo(appId: string): Promise<SteamAppLookupI
         };
       }
     }
-  } catch (err) {
-    console.log('[Steam API] AppDetails lookup failed:', err);
+  } catch {
+    // Mağaza detay sorgusu başarısız olursa sessizce null dön
   }
   return null;
 }
@@ -1162,11 +1191,11 @@ export async function verifyPartnerAppOwnership(
   const cleanKey = apiKey.trim();
   const cleanAppId = rawAppId.trim();
 
-  if (!cleanKey || cleanKey.length < 16) {
+  if (!isValidSteamApiKeyFormat(cleanKey)) {
     return {
       verified: false,
       error:
-        'Oyun ekleyebilmek için önce Araçlar sekmesinden kendi Steamworks Partner Finansal API Anahtarınızı bağlamalısınız.',
+        'Oyun ekleyebilmek için önce Araçlar sekmesinden geçerli Steamworks Partner Finansal API Anahtarınızı bağlamalısınız.',
     };
   }
 

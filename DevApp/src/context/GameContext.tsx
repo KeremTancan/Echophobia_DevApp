@@ -2,7 +2,12 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GameInfo, GameStatus, PartnerIdentity, SteamworksStats } from '../types/models';
-import { fetchSteamMetrics, SteamMetrics } from '../services/steamService';
+import {
+  fetchSteamMetrics,
+  SteamMetrics,
+  clearPartnerLocalCaches,
+  isValidSteamApiKeyFormat,
+} from '../services/steamService';
 import {
   fetchLiveGameTelemetry,
   syncIncrementalTelemetry,
@@ -36,8 +41,6 @@ interface GameContextType {
   addNewGame: (game: Omit<GameInfo, 'id'>) => GameInfo;
   deleteGame: (gameId: string) => boolean;
   updateGame: (gameId: string, updates: Partial<GameInfo>) => void;
-  updateSteamworksStats: (gameId: string, stats: Partial<SteamworksStats>) => void;
-  refreshGameCCU: (gameId: string) => Promise<void>;
   refreshAllAppData: () => Promise<void>;
 }
 
@@ -232,8 +235,13 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const setSteamworksApiKey = useCallback(
     (key: string, identity?: PartnerIdentity | null) => {
       const trimmed = key.trim();
+      const changed = trimmed !== apiKeyRef.current;
       setSteamworksApiKeyState(trimmed);
       setMetricsByGameId({});
+
+      if (changed) {
+        void clearPartnerLocalCaches();
+      }
 
       if (trimmed) {
         AsyncStorage.setItem(API_KEY_STORAGE_KEY, trimmed).catch(() => {});
@@ -248,7 +256,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     [setPartnerIdentity]
   );
 
-  const isApiKeyConfigured = Boolean(steamworksApiKey && steamworksApiKey.trim().length >= 16);
+  const isApiKeyConfigured = isValidSteamApiKeyFormat(steamworksApiKey);
 
   const updateGame = useCallback((gameId: string, updates: Partial<GameInfo>) => {
     setAllGames((prev) => {
@@ -257,30 +265,6 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
   }, []);
-
-  const refreshGameCCU = useCallback(
-    async (gameId: string) => {
-      const target = allGamesRef.current.find((g) => g.id === gameId);
-      if (!target || !target.steamAppId) return;
-
-      try {
-        const resp = await fetch(
-          `https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=${encodeURIComponent(
-            target.steamAppId
-          )}`
-        );
-        if (resp.ok) {
-          const json = await resp.json();
-          const count = json?.response?.player_count ?? 0;
-          updateGame(gameId, {
-            activePlayersCCU: count,
-            isLive: count > 0 || target.status === 'demo',
-          });
-        }
-      } catch {}
-    },
-    [updateGame]
-  );
 
   const selectGame = (gameId: string) => {
     setActiveGameId(gameId);
@@ -314,44 +298,6 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
-  const updateSteamworksStats = (gameId: string, stats: Partial<SteamworksStats>) => {
-    setAllGames((prev) => {
-      const updated = prev.map((g) => {
-        if (g.id !== gameId) return g;
-        const currentStats: SteamworksStats = g.steamworksStats || {
-          lifetimeRevenueGross: 0,
-          lifetimeRevenueNet: 0,
-          lifetimeSteamUnits: 0,
-          lifetimeFreeLicenses: 0,
-          lifetimeTotalUnits: 0,
-          lifetimeUnitsReturned: 0,
-          currentPlayers: 0,
-          dailyActiveUsers: 0,
-          lifetimeUniqueUsers: 0,
-          medianTimePlayedMinutes: 0,
-          wishlists: 0,
-          todayComplimentaryUnits: 0,
-          todayTotalUnits: 0,
-          todayTotalRevenue: 0,
-        };
-        return {
-          ...g,
-          steamworksStats: {
-            ...currentStats,
-            ...stats,
-            lastUpdated: new Date().toLocaleDateString('tr-TR', {
-              day: 'numeric',
-              month: 'short',
-              year: 'numeric',
-            }),
-          },
-        };
-      });
-      AsyncStorage.setItem(GAMES_STORAGE_KEY, JSON.stringify(updated)).catch(() => {});
-      return updated;
-    });
-  };
-
   return (
     <GameContext.Provider
       value={{
@@ -372,8 +318,6 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         addNewGame,
         deleteGame,
         updateGame,
-        updateSteamworksStats,
-        refreshGameCCU,
         refreshAllAppData,
       }}
     >

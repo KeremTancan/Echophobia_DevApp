@@ -74,8 +74,7 @@ DevApp/
     │   ├── AnimatedTabBar.tsx    # Reanimated kavisli yüzen alt menü
     │   ├── AnalyticsCharts.tsx   # Yeniden kullanılabilir grafik bileşeni
     │   ├── CopilotVisualCard.tsx # AI Copilot yanıt grafik/tablo kartı
-    │   ├── HeaderBar.tsx         # SafeArea üst bar + Partner doğrulamalı oyun CRUD
-    │   └── KPICard.tsx           # KPI kart bileşeni
+    │   └── HeaderBar.tsx         # SafeArea üst bar + Partner doğrulamalı oyun CRUD
     ├── constants/theme.ts        # Soft Steam Navy renk paleti
     ├── context/
     │   ├── AuthContext.tsx       # Steam OpenID oturum yönetimi

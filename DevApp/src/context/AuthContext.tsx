@@ -6,8 +6,20 @@ import {
   verifySteamOpenIdCallback,
   fetchVerifiedSteamProfile,
 } from '../services/steamAuthService';
+import { clearPartnerLocalCaches } from '../services/steamService';
 
 const SESSION_STORAGE_KEY = '@devapp_steam_openid_session_v2';
+
+function isValidStoredSession(candidate: unknown): candidate is SteamDeveloperUser {
+  if (!candidate || typeof candidate !== 'object') return false;
+  const u = candidate as Partial<SteamDeveloperUser>;
+  const validSteamId = typeof u.steamId64 === 'string' && /^\d{17}$/.test(u.steamId64);
+  const validMethod = u.authMethod === 'steam_openid';
+  const validAvatar = !u.avatarUrl || u.avatarUrl.startsWith('https://');
+  const validProfile =
+    typeof u.profileUrl === 'string' && u.profileUrl.startsWith('https://steamcommunity.com/');
+  return validSteamId && validMethod && validAvatar && validProfile;
+}
 
 interface AuthContextType {
   user: SteamDeveloperUser | null;
@@ -15,7 +27,7 @@ interface AuthContextType {
   isAuthLoading: boolean;
   completeSteamOpenIdAuth: (
     callbackUrl: string,
-    options?: { apiKey?: string; rememberMe?: boolean }
+    options?: { apiKey?: string; rememberMe?: boolean; expectedReturnTo?: string }
   ) => Promise<{ success: boolean; error?: string }>;
   refreshSteamProfile: (apiKey?: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -32,12 +44,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.getItem(SESSION_STORAGE_KEY)
       .then((sessionRaw) => {
         if (!mounted || !sessionRaw) return;
-        const parsed = JSON.parse(sessionRaw) as SteamDeveloperUser;
-        if (parsed && parsed.steamId64 && parsed.authMethod === 'steam_openid') {
+        const parsed: unknown = JSON.parse(sessionRaw);
+        if (isValidStoredSession(parsed)) {
           setUser(parsed);
+        } else {
+          AsyncStorage.removeItem(SESSION_STORAGE_KEY).catch(() => {});
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        AsyncStorage.removeItem(SESSION_STORAGE_KEY).catch(() => {});
+      })
       .finally(() => {
         if (mounted) setIsAuthLoading(false);
       });
@@ -50,9 +66,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const completeSteamOpenIdAuth = useCallback(
     async (
       callbackUrl: string,
-      options?: { apiKey?: string; rememberMe?: boolean }
+      options?: { apiKey?: string; rememberMe?: boolean; expectedReturnTo?: string }
     ): Promise<{ success: boolean; error?: string }> => {
-      const verification = await verifySteamOpenIdCallback(callbackUrl);
+      const verification = await verifySteamOpenIdCallback(
+        callbackUrl,
+        options?.expectedReturnTo
+      );
 
       if (!verification.valid || !verification.steamId64) {
         return {
@@ -90,7 +109,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     setUser(null);
-    await AsyncStorage.removeItem(SESSION_STORAGE_KEY).catch(() => {});
+    await Promise.all([
+      AsyncStorage.removeItem(SESSION_STORAGE_KEY).catch(() => {}),
+      clearPartnerLocalCaches().catch(() => {}),
+    ]);
   }, []);
 
   return (

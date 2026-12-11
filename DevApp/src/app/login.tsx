@@ -19,6 +19,7 @@ import { useAuth } from '../context/AuthContext';
 import { useGame } from '../context/GameContext';
 import {
   buildSteamOpenIdUrl,
+  isAllowedSteamAuthUrl,
   STEAM_OPENID_REALM,
   STEAM_OPENID_RETURN_TO,
 } from '../services/steamAuthService';
@@ -49,9 +50,15 @@ export default function SteamLoginScreen() {
       setErrorMsg(null);
 
       try {
+        const expectedReturnTo =
+          Platform.OS === 'web' && typeof window !== 'undefined'
+            ? `${window.location.origin}/login`
+            : STEAM_OPENID_RETURN_TO;
+
         const res = await completeSteamOpenIdAuth(callbackUrl, {
           apiKey: steamworksApiKey,
           rememberMe,
+          expectedReturnTo,
         });
 
         if (res.success) {
@@ -109,7 +116,8 @@ export default function SteamLoginScreen() {
       processOpenIdCallback(request.url);
       return false;
     }
-    return true;
+    // Yalnızca resmi Steam / Valve HTTPS alan adlarına izin ver
+    return isAllowedSteamAuthUrl(request.url);
   };
 
   const handleNavStateChange = (navState: WebViewNavigation) => {
@@ -236,11 +244,15 @@ export default function SteamLoginScreen() {
           <View style={{ flex: 1 }}>
             <WebView
               source={{ uri: steamAuthUrl }}
+              originWhitelist={['https://*']}
               incognito
               javaScriptEnabled
               domStorageEnabled
               thirdPartyCookiesEnabled
               sharedCookiesEnabled={false}
+              allowFileAccess={false}
+              allowUniversalAccessFromFileURLs={false}
+              mixedContentMode="never"
               onShouldStartLoadWithRequest={handleShouldStartLoad}
               onNavigationStateChange={handleNavStateChange}
               onLoadStart={() => setWebViewLoading(true)}

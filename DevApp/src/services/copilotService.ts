@@ -31,10 +31,16 @@ export interface ChatMessage {
 function normalizeBaseUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, '');
   if (!trimmed) return DEFAULT_COPILOT_API_URL;
-  if (!/^https?:\/\//i.test(trimmed)) {
-    return `http://${trimmed}`;
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || !parsed.hostname) {
+      return DEFAULT_COPILOT_API_URL;
+    }
+    return parsed.origin;
+  } catch {
+    return DEFAULT_COPILOT_API_URL;
   }
-  return trimmed;
 }
 
 export async function getCopilotServerUrl(): Promise<string> {

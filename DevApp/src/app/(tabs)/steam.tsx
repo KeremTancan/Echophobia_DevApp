@@ -66,7 +66,7 @@ export default function SteamScreen() {
     if (!activeGame) return;
     if (activeGame.status === 'playtest') {
       Linking.openURL('https://partner.steamgames.com/');
-    } else if (activeGame.steamAppId) {
+    } else if (activeGame.steamAppId && /^\d{1,10}$/.test(activeGame.steamAppId)) {
       Linking.openURL(`https://store.steampowered.com/app/${activeGame.steamAppId}/`);
     }
   };

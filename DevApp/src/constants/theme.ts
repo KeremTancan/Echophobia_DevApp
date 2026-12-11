@@ -40,10 +40,3 @@ export const COLORS = {
   textSecondary: '#9AB4D2',
   textMuted: '#5A81B1',
 };
-
-export const GRADIENTS = {
-  primary: ['#26456D', '#152840'],
-  accent: ['#30ACFF', '#5A81B1'],
-  cardGlow: ['#1C3554', '#152840'],
-  softDark: ['#152840', '#0E1B2B'],
-};

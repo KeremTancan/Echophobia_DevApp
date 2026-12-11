@@ -380,8 +380,8 @@ async function fetchFromGoogleDrive(sinceTimestamp?: number): Promise<RawSession
         return json.data;
       }
     }
-  } catch (err: any) {
-    console.log('[Telemetry] Google Drive webhook timeout or aborted:', err?.message || err);
+  } catch {
+    // Bulut senkronizasyonu zaman aşımına uğrarsa yerel önbellek korunur
   }
   return null;
 }
