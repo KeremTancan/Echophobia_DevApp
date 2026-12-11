@@ -61,7 +61,7 @@ export default function MatchDetailScreen() {
   const handleCreateBalanceTask = () => {
     if (!match) return;
     addTask({
-      gameId: activeGame.id,
+      gameId: activeGame?.id || 'general',
       title: `${match.mapName} — Maç #${match.id.slice(-4)} denge incelemesi`,
       description: `${match.nlpTitle}. Süre: ${match.durationFormatted}, Batarya: ${match.batteriesPlaced}/${match.totalBatteries}, Düşürme: ${match.downedCount}.`,
       priority: 'medium',

@@ -3,8 +3,8 @@ import { Platform } from 'react-native';
 import { SteamDeveloperUser } from '../types/models';
 
 const STEAM_OPENID_ENDPOINT = 'https://steamcommunity.com/openid/login';
-export const STEAM_OPENID_REALM = 'https://echophobia-devapp.com/';
-export const STEAM_OPENID_RETURN_TO = 'https://echophobia-devapp.com/auth/steam/callback';
+export const STEAM_OPENID_REALM = 'https://steamdevapp.local/';
+export const STEAM_OPENID_RETURN_TO = 'https://steamdevapp.local/auth/steam/callback';
 
 /**
  * Resmi Valve Steam OpenID 2.0 giriş URL'sini oluşturur.

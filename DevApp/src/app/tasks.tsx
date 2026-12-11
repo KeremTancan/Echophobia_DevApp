@@ -46,6 +46,9 @@ export default function DevTasksScreen() {
   const { activeGame } = useGame();
   const [scopeAllGames, setScopeAllGames] = useState(true);
 
+  const activeGameId = activeGame?.id || 'general';
+  const activeGameName = activeGame?.name || 'Genel';
+
   const {
     tasks,
     loading,
@@ -55,7 +58,7 @@ export default function DevTasksScreen() {
     cycleTaskStatus,
     deleteTask,
     refreshTasks,
-  } = useDevTasks(scopeAllGames ? undefined : activeGame.id);
+  } = useDevTasks(scopeAllGames || !activeGame ? undefined : activeGameId);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | TaskStatus>('all');
@@ -122,7 +125,7 @@ export default function DevTasksScreen() {
       });
     } else {
       addTask({
-        gameId: activeGame.id,
+        gameId: activeGameId,
         title: titleInput.trim(),
         description: descInput.trim(),
         priority: priorityInput,
@@ -139,7 +142,7 @@ export default function DevTasksScreen() {
     categoryInput,
     statusInput,
     editingTask,
-    activeGame.id,
+    activeGameId,
     addTask,
     updateTask,
   ]);
@@ -303,13 +306,13 @@ export default function DevTasksScreen() {
             onPress={() => setScopeAllGames((prev) => !prev)}
           >
             <Text style={[styles.filterChipText, !scopeAllGames && styles.filterChipTextActive]}>
-              {scopeAllGames ? 'Tüm Oyunlar' : activeGame.name}
+              {scopeAllGames ? 'Tüm Oyunlar' : activeGameName}
             </Text>
           </TouchableOpacity>
         </View>
       </View>
     ),
-    [stats, searchQuery, statusFilter, scopeAllGames, activeGame.name]
+    [stats, searchQuery, statusFilter, scopeAllGames, activeGameName]
   );
 
   return (

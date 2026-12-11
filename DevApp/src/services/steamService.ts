@@ -1,6 +1,6 @@
 // src/services/steamService.ts
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { GameInfo, GameStatus, SteamworksStats } from '../types/models';
+import { GameInfo, GameStatus, PartnerIdentity, SteamworksStats } from '../types/models';
 
 export interface SteamRegionStat {
   country: string;
@@ -94,6 +94,30 @@ export interface SteamMetrics {
   trendHistory: { label: string; count: number }[];
 }
 
+export interface SteamAppLookupInfo {
+  appId: string;
+  name: string;
+  type: string;
+  headerImage?: string;
+  isComingSoon: boolean;
+  releaseDate: string;
+  isFree: boolean;
+  genres: string;
+  price: string;
+  fullgameAppId?: string;
+  fullgameName?: string;
+}
+
+export interface PartnerOwnershipVerification {
+  verified: boolean;
+  appInfo?: SteamAppLookupInfo;
+  detectedStatus?: GameStatus;
+  parentAppId?: string;
+  partnerPackageId?: number;
+  partnerIdentity?: PartnerIdentity;
+  error?: string;
+}
+
 // ---------- YARDIMCI TARİH & PARALEL İŞLEME FONKSİYONLARI ----------
 
 const DAY_LABELS_TR = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
@@ -111,6 +135,11 @@ function formatSlashDate(d: Date): string {
 
 function normalizeSlashDate(raw: string): string {
   return raw.replace(/-/g, '/');
+}
+
+function getKeyTag(apiKey: string): string {
+  const clean = apiKey.trim();
+  return clean.slice(-8).toLowerCase();
 }
 
 function getDayLabelFromIso(isoDate: string): string {
@@ -151,7 +180,7 @@ async function runInBatches<T, R>(
   return results;
 }
 
-// ---------- 1. VALVE PARTNER DETAILED SALES (DEMO, PLAYTEST, FULL GAME CANLI VERİ) ----------
+// ---------- 1. VALVE PARTNER DETAILED SALES & PARTNER KİMLİK ÖNBELLEĞİ ----------
 
 interface PackageDailyBucket {
   packageId: number;
@@ -167,17 +196,23 @@ interface PackageDailyBucket {
 }
 
 interface PartnerSalesCache {
-  version: 2;
+  version: 3;
   highwatermark: string;
+  partnerId?: string;
+  partnerName?: string;
   packageNames: Record<string, string>;
+  ownedAppIds: string[];
   countryNames: Record<string, string>;
-  byDate: Record<string, Record<string, PackageDailyBucket>>; // date(YYYY/MM/DD) -> packageKey -> bucket
+  byDate: Record<string, Record<string, PackageDailyBucket>>;
 }
 
-const PARTNER_SALES_CACHE_KEY = '@steam_partner_sales_cache_v2';
+function getPartnerSalesCacheKey(apiKey: string): string {
+  return `@steam_partner_sales_cache_v3_${getKeyTag(apiKey)}`;
+}
 
 export interface PartnerSalesAggregated {
   success: boolean;
+  partnerIdentity?: PartnerIdentity;
   packageId?: number;
   packageName?: string;
   lifetimeSteamUnits: number;
@@ -204,11 +239,17 @@ async function fetchSingleDateDetailedSales(
 ): Promise<{
   buckets: Record<string, PackageDailyBucket>;
   packageNames: Record<string, string>;
+  ownedAppIds: string[];
   countryNames: Record<string, string>;
+  partnerId?: string;
+  partnerName?: string;
 } | null> {
   const buckets: Record<string, PackageDailyBucket> = {};
   const packageNames: Record<string, string> = {};
+  const ownedAppIds = new Set<string>();
   const countryNames: Record<string, string> = {};
+  let partnerId: string | undefined;
+  let partnerName: string | undefined;
 
   let highwatermarkId = '0';
   let safetyLoops = 0;
@@ -221,17 +262,40 @@ async function fetchSingleDateDetailedSales(
       )}&date=${encodeURIComponent(slashDate)}&highwatermark_id=${encodeURIComponent(highwatermarkId)}`;
       const res = await fetch(url);
       if (!res.ok) {
-        return safetyLoops === 1 ? null : { buckets, packageNames, countryNames };
+        return safetyLoops === 1
+          ? null
+          : {
+              buckets,
+              packageNames,
+              ownedAppIds: Array.from(ownedAppIds),
+              countryNames,
+              partnerId,
+              partnerName,
+            };
       }
 
       const json = await res.json();
       const resp = json?.response;
       if (!resp) break;
 
+      if (Array.isArray(resp.partner_info) && resp.partner_info.length > 0) {
+        const firstPartner = resp.partner_info[0];
+        if (firstPartner?.partnerid) partnerId = String(firstPartner.partnerid);
+        if (firstPartner?.partner_name) partnerName = String(firstPartner.partner_name);
+      }
+
       if (Array.isArray(resp.package_info)) {
         resp.package_info.forEach((p: any) => {
           if (p.packageid && p.package_name) {
             packageNames[String(p.packageid)] = String(p.package_name);
+          }
+        });
+      }
+
+      if (Array.isArray(resp.app_info)) {
+        resp.app_info.forEach((a: any) => {
+          if (a.appid && Number(a.appid) > 0) {
+            ownedAppIds.add(String(a.appid));
           }
         });
       }
@@ -247,7 +311,10 @@ async function fetchSingleDateDetailedSales(
       const rows = Array.isArray(resp.results) ? resp.results : [];
       for (const row of rows) {
         const pkgId = Number(row.packageid || 0);
-        const appId = row.primary_appid ? String(row.primary_appid) : undefined;
+        const appId = row.primary_appid && Number(row.primary_appid) > 0 ? String(row.primary_appid) : undefined;
+        if (appId) ownedAppIds.add(appId);
+        if (!partnerId && row.partnerid) partnerId = String(row.partnerid);
+
         const key = pkgId > 0 ? `pkg_${pkgId}` : appId ? `app_${appId}` : 'pkg_0';
 
         if (!buckets[key]) {
@@ -311,34 +378,140 @@ async function fetchSingleDateDetailedSales(
     }
   }
 
-  return { buckets, packageNames, countryNames };
+  return {
+    buckets,
+    packageNames,
+    ownedAppIds: Array.from(ownedAppIds),
+    countryNames,
+    partnerId,
+    partnerName,
+  };
 }
 
-function doesBucketMatchGame(bucket: PackageDailyBucket, game: GameInfo, allPackageNames: Record<string, string>): boolean {
+/**
+ * Partner hesabının satış/lisans önbelleğini artımlı olarak Valve'dan günceller.
+ */
+async function syncPartnerSalesCache(apiKey: string): Promise<{
+  success: boolean;
+  cache: PartnerSalesCache;
+  error?: string;
+}> {
+  const cleanKey = apiKey.trim();
+  const storageKey = getPartnerSalesCacheKey(cleanKey);
+
+  let cache: PartnerSalesCache = {
+    version: 3,
+    highwatermark: '0',
+    packageNames: {},
+    ownedAppIds: [],
+    countryNames: {},
+    byDate: {},
+  };
+
+  try {
+    const raw = await AsyncStorage.getItem(storageKey);
+    if (raw) {
+      const parsed = JSON.parse(raw) as PartnerSalesCache;
+      if (parsed && parsed.version === 3 && parsed.byDate) {
+        cache = parsed;
+      }
+    }
+  } catch {}
+
+  const datesToFetchSet = new Set<string>();
+  const todaySlash = formatSlashDate(new Date());
+  datesToFetchSet.add(todaySlash);
+
+  try {
+    const changedRes = await fetch(
+      `https://partner.steam-api.com/IPartnerFinancialsService/GetChangedDatesForPartner/v001/?key=${encodeURIComponent(
+        cleanKey
+      )}&highwatermark=${encodeURIComponent(cache.highwatermark || '0')}`
+    );
+
+    if (changedRes.status === 403 || changedRes.status === 401) {
+      return {
+        success: false,
+        cache,
+        error: 'Valve 403 Yetkisiz: Steamworks Finansal API Grubu anahtarı geçersiz veya yetkisiz.',
+      };
+    }
+
+    if (!changedRes.ok) {
+      return {
+        success: false,
+        cache,
+        error: `Steamworks Partner API yanıt hatası (HTTP ${changedRes.status}).`,
+      };
+    }
+
+    const changedJson = await changedRes.json();
+    const dates: string[] = Array.isArray(changedJson?.response?.dates)
+      ? changedJson.response.dates
+      : [];
+    dates.forEach((d) => datesToFetchSet.add(normalizeSlashDate(d)));
+
+    if (changedJson?.response?.result_highwatermark) {
+      cache.highwatermark = String(changedJson.response.result_highwatermark);
+    }
+  } catch {
+    return {
+      success: false,
+      cache,
+      error: 'Steamworks Partner sunucusuna bağlanılamadı.',
+    };
+  }
+
+  const datesToFetch = Array.from(datesToFetchSet);
+  if (datesToFetch.length > 0) {
+    const ownedSet = new Set<string>(cache.ownedAppIds || []);
+    const fetched = await runInBatches(datesToFetch, 8, async (dStr) => {
+      const data = await fetchSingleDateDetailedSales(cleanKey, dStr);
+      return { dStr, data };
+    });
+
+    for (const item of fetched) {
+      if (item.data) {
+        cache.byDate[item.dStr] = item.data.buckets;
+        Object.assign(cache.packageNames, item.data.packageNames);
+        Object.assign(cache.countryNames, item.data.countryNames);
+        item.data.ownedAppIds.forEach((id) => ownedSet.add(id));
+        if (item.data.partnerId) cache.partnerId = item.data.partnerId;
+        if (item.data.partnerName) cache.partnerName = item.data.partnerName;
+      }
+    }
+
+    cache.ownedAppIds = Array.from(ownedSet);
+    AsyncStorage.setItem(storageKey, JSON.stringify(cache)).catch(() => {});
+  }
+
+  return { success: true, cache };
+}
+
+/**
+ * Sıkı eşleştirme: Yalnızca doğrulanmış paket ID, exact primary_appid veya birebir paket adı eşleşmesi.
+ * Başka bir oyunun verisinin karışmasını kesin olarak engeller.
+ */
+function doesBucketMatchGame(
+  bucket: PackageDailyBucket,
+  game: GameInfo,
+  allPackageNames: Record<string, string>
+): boolean {
+  if (game.partnerPackageId && bucket.packageId === game.partnerPackageId) {
+    return true;
+  }
+
   if (bucket.primaryAppId && game.steamAppId && bucket.primaryAppId === game.steamAppId) {
     return true;
   }
 
-  const pkgName = (allPackageNames[String(bucket.packageId)] || bucket.packageName || '').toLowerCase().trim();
+  const pkgName = (allPackageNames[String(bucket.packageId)] || bucket.packageName || '')
+    .toLowerCase()
+    .trim();
   const gameName = (game.name || '').toLowerCase().trim();
 
   if (pkgName && gameName && pkgName === gameName) {
     return true;
-  }
-
-  if (game.status === 'playtest') {
-    return pkgName.includes('playtest') || bucket.packageId === 1493940;
-  }
-
-  if (game.status === 'demo') {
-    return pkgName.includes('demo') || bucket.packageId === 1832888;
-  }
-
-  if (game.status === 'released' || game.status === 'unreleased') {
-    if (!pkgName || pkgName.includes('demo') || pkgName.includes('playtest')) {
-      return false;
-    }
-    return gameName.length > 0 && (pkgName.includes(gameName) || gameName.includes(pkgName));
   }
 
   return false;
@@ -370,94 +543,31 @@ export async function fetchPartnerDetailedSalesForGame(
     };
   }
 
-  const cleanKey = apiKey.trim();
-
-  // 1. Mevcut önbelleği yükle
-  let cache: PartnerSalesCache = {
-    version: 2,
-    highwatermark: '0',
-    packageNames: {},
-    countryNames: {},
-    byDate: {},
-  };
-
-  try {
-    const raw = await AsyncStorage.getItem(PARTNER_SALES_CACHE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as PartnerSalesCache;
-      if (parsed && parsed.version === 2 && parsed.byDate) {
-        cache = parsed;
-      }
-    }
-  } catch {}
-
-  // 2. Valve'dan değişen/yeni tarihleri çek (highwatermark üzerinden artımlı!)
-  const datesToFetchSet = new Set<string>();
-  const todaySlash = formatSlashDate(new Date());
-  datesToFetchSet.add(todaySlash);
-
-  try {
-    const changedRes = await fetch(
-      `https://partner.steam-api.com/IPartnerFinancialsService/GetChangedDatesForPartner/v001/?key=${encodeURIComponent(
-        cleanKey
-      )}&highwatermark=${encodeURIComponent(cache.highwatermark || '0')}`
-    );
-
-    if (changedRes.status === 403) {
-      return {
-        success: false,
-        lifetimeSteamUnits: 0,
-        lifetimeFreeLicenses: 0,
-        lifetimeTotalUnits: 0,
-        lifetimeUnitsReturned: 0,
-        lifetimeRevenueGross: 0,
-        lifetimeRevenueNet: 0,
-        todayComplimentaryUnits: 0,
-        todaySteamUnits: 0,
-        todayTotalUnits: 0,
-        todayTotalRevenue: 0,
-        last7DaysUnits: 0,
-        last30DaysUnits: 0,
-        keyRequestsCount: 0,
-        countries: [],
-        trendHistory: [],
-        error: 'Valve 403: Finansal API grubu yetkisi gerekli.',
-      };
-    }
-
-    if (changedRes.ok) {
-      const changedJson = await changedRes.json();
-      const dates: string[] = Array.isArray(changedJson?.response?.dates)
-        ? changedJson.response.dates
-        : [];
-      dates.forEach((d) => datesToFetchSet.add(normalizeSlashDate(d)));
-
-      if (changedJson?.response?.result_highwatermark) {
-        cache.highwatermark = String(changedJson.response.result_highwatermark);
-      }
-    }
-  } catch {}
-
-  // 3. Değişen tarihleri paralel gruplar halinde (8'erli) canlı çek
-  const datesToFetch = Array.from(datesToFetchSet);
-  if (datesToFetch.length > 0) {
-    const fetched = await runInBatches(datesToFetch, 8, async (dStr) => {
-      const data = await fetchSingleDateDetailedSales(cleanKey, dStr);
-      return { dStr, data };
-    });
-
-    for (const item of fetched) {
-      if (item.data) {
-        cache.byDate[item.dStr] = item.data.buckets;
-        Object.assign(cache.packageNames, item.data.packageNames);
-        Object.assign(cache.countryNames, item.data.countryNames);
-      }
-    }
-
-    AsyncStorage.setItem(PARTNER_SALES_CACHE_KEY, JSON.stringify(cache)).catch(() => {});
+  const syncResult = await syncPartnerSalesCache(apiKey);
+  if (!syncResult.success) {
+    return {
+      success: false,
+      lifetimeSteamUnits: 0,
+      lifetimeFreeLicenses: 0,
+      lifetimeTotalUnits: 0,
+      lifetimeUnitsReturned: 0,
+      lifetimeRevenueGross: 0,
+      lifetimeRevenueNet: 0,
+      todayComplimentaryUnits: 0,
+      todaySteamUnits: 0,
+      todayTotalUnits: 0,
+      todayTotalRevenue: 0,
+      last7DaysUnits: 0,
+      last30DaysUnits: 0,
+      keyRequestsCount: 0,
+      countries: [],
+      trendHistory: [],
+      error: syncResult.error,
+    };
   }
 
-  // 4. Seçili oyun için tüm tarihlerdeki verileri topla
+  const { cache } = syncResult;
+
   let lifetimeSteamUnits = 0;
   let lifetimeFreeLicenses = 0;
   let lifetimeUnitsReturned = 0;
@@ -475,6 +585,7 @@ export async function fetchPartnerDetailedSalesForGame(
   const dailyUnitsMap: Record<string, number> = {};
 
   const now = new Date();
+  const todaySlash = formatSlashDate(now);
   const d7 = new Date(now);
   d7.setDate(d7.getDate() - 6);
   const cutoff7 = formatSlashDate(d7);
@@ -555,8 +666,17 @@ export async function fetchPartnerDetailedSalesForGame(
     });
   }
 
+  const partnerIdentity: PartnerIdentity | undefined = cache.partnerId
+    ? {
+        partnerId: cache.partnerId,
+        partnerName: cache.partnerName || `Partner #${cache.partnerId}`,
+        verifiedAt: new Date().toISOString(),
+      }
+    : undefined;
+
   return {
     success: true,
+    partnerIdentity,
     packageId: matchedPackageId,
     packageName: matchedPackageName,
     lifetimeSteamUnits,
@@ -599,10 +719,12 @@ interface WishlistDailyCache {
 }
 
 function parseWishlistDayResponse(json: any): {
+  hasPartnerData: boolean;
   record: DailyWishlistRecord;
   minDate?: string;
 } {
   const resp = json?.response || {};
+  const hasPartnerData = Boolean(resp.app_min_date || resp.wishlist_summary);
   const ws = resp.wishlist_summary || {};
   const countries: Record<string, { name: string; adds: number; deletes: number }> = {};
   const languages: Record<string, { name: string; adds: number; deletes: number }> = {};
@@ -631,6 +753,7 @@ function parseWishlistDayResponse(json: any): {
   }
 
   return {
+    hasPartnerData,
     minDate: resp.app_min_date ? String(resp.app_min_date) : undefined,
     record: {
       adds: Number(ws.wishlist_adds || 0),
@@ -665,13 +788,13 @@ export async function fetchLiveWishlistReporting(
   countries?: SteamRegionStat[];
   error?: string;
 }> {
-  if (!apiKey || apiKey.trim().length < 16) {
-    return { success: false, error: 'Geçersiz API Anahtarı' };
+  if (!apiKey || apiKey.trim().length < 16 || !appId || !appId.trim()) {
+    return { success: false, error: 'Geçersiz API Anahtarı veya AppID' };
   }
 
   const cleanKey = apiKey.trim();
-  const targetAppId = appId === '5302560' || !appId ? '4248140' : appId;
-  const cacheKey = `@steam_wishlist_cache_v2_${targetAppId}`;
+  const targetAppId = appId.trim();
+  const cacheKey = `@steam_wishlist_cache_v3_${getKeyTag(cleanKey)}_${targetAppId}`;
 
   const now = new Date();
   const todayStr = formatIsoDate(now);
@@ -679,7 +802,6 @@ export async function fetchLiveWishlistReporting(
   yesterday.setDate(yesterday.getDate() - 1);
   const yesterdayStr = formatIsoDate(yesterday);
 
-  // 1. Önbelleği oku
   let cache: WishlistDailyCache = {
     version: 2,
     appId: targetAppId,
@@ -695,7 +817,6 @@ export async function fetchLiveWishlistReporting(
     }
   } catch {}
 
-  // 2. Bugünü canlı çek (aynı zamanda Valve'ın resmi app_min_date bilgisini al)
   let todayRecord: DailyWishlistRecord = {
     adds: 0,
     deletes: 0,
@@ -715,7 +836,7 @@ export async function fetchLiveWishlistReporting(
       )}&appid=${encodeURIComponent(targetAppId)}&date=${todayStr}`
     );
 
-    if (todayRes.status === 403) {
+    if (todayRes.status === 403 || todayRes.status === 401) {
       return {
         success: false,
         error:
@@ -726,6 +847,12 @@ export async function fetchLiveWishlistReporting(
     if (todayRes.ok) {
       const todayJson = await todayRes.json();
       const parsed = parseWishlistDayResponse(todayJson);
+      if (!parsed.hasPartnerData) {
+        return {
+          success: false,
+          error: 'Bu AppID için bağlı Partner hesabında wishlist verisi bulunamadı.',
+        };
+      }
       todayRecord = parsed.record;
       if (parsed.minDate) {
         cache.minDate = parsed.minDate;
@@ -735,7 +862,6 @@ export async function fetchLiveWishlistReporting(
     return { success: false, error: 'Valve Wishlist API bağlantısı kurulamadı.' };
   }
 
-  // 3. app_min_date'ten düne kadar eksik tüm günleri (ve UTC kayması için dünü) paralel çek
   if (cache.minDate && cache.minDate <= yesterdayStr) {
     const allPastDates = enumerateIsoDates(cache.minDate, yesterdayStr);
     const missingDates = allPastDates.filter(
@@ -768,7 +894,6 @@ export async function fetchLiveWishlistReporting(
     }
   }
 
-  // 4. Tüm geçmiş + canlı bugün verilerini dinamik topla (0 sabit sayı!)
   let totalAddsAllTime = 0;
   let totalDeletesAllTime = 0;
   let totalPurchasesAllTime = 0;
@@ -845,7 +970,6 @@ export async function fetchLiveWishlistReporting(
     .sort((a, b) => b.count - a.count)
     .slice(0, 6);
 
-  // 5. Son 7 günün trendi (önbellekteki günler + bugünkü canlı değer)
   const history: { label: string; count: number }[] = [];
   let weeklyAdds = 0;
   let weeklyDeletes = 0;
@@ -881,88 +1005,96 @@ export async function fetchLiveWishlistReporting(
   };
 }
 
-// ---------- 3. API ANAHTARI DOĞRULAMA & MAĞAZA SORGUSU ----------
+// ---------- 3. PARTNER API ANAHTARI & SIKI SAHİPLİK DOĞRULAMA ----------
 
-export async function testSteamworksApiKey(
-  key: string,
-  appId?: string
-): Promise<{ success: boolean; message: string; isFinancialKey?: boolean }> {
+/**
+ * Steamworks Partner Finansal API anahtarını doğrular ve ilgili şirketin Partner ID / Adı bilgisini çeker.
+ */
+export async function testSteamworksApiKey(key: string): Promise<{
+  success: boolean;
+  message: string;
+  isFinancialKey?: boolean;
+  partnerIdentity?: PartnerIdentity;
+}> {
   if (!key || key.trim().length < 16) {
     return {
       success: false,
-      message: 'Geçersiz anahtar: Steamworks Web API Key en az 16-32 karakter olmalıdır.',
+      message: 'Geçersiz anahtar: Steamworks Financial Web API Key en az 16-32 karakter olmalıdır.',
     };
   }
 
   const cleanKey = key.trim();
-  const targetAppId = appId || '4248140';
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  const dateStr = formatIsoDate(yesterday);
 
   try {
-    const pController = new AbortController();
-    const pTimer = setTimeout(() => pController.abort(), 6000);
-    const pResp = await fetch(
-      `https://partner.steam-api.com/IPartnerFinancialsService/GetAppWishlistReporting/v001/?key=${encodeURIComponent(
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const resp = await fetch(
+      `https://partner.steam-api.com/IPartnerFinancialsService/GetChangedDatesForPartner/v001/?key=${encodeURIComponent(
         cleanKey
-      )}&appid=${encodeURIComponent(targetAppId)}&date=${dateStr}`,
-      { signal: pController.signal }
+      )}&highwatermark=0`,
+      { signal: controller.signal }
     );
-    clearTimeout(pTimer);
+    clearTimeout(timer);
 
-    if (pResp.ok) {
-      return {
-        success: true,
-        isFinancialKey: true,
-        message: 'Steamworks Partner Finansal & Wishlist API erişimi doğrulandı.',
-      };
-    }
-
-    if (pResp.status === 403) {
-      const gResp = await fetch(
-        `https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?key=${encodeURIComponent(
-          cleanKey
-        )}&appid=${encodeURIComponent(targetAppId)}`
-      );
-      if (gResp.ok) {
-        return {
-          success: true,
-          isFinancialKey: false,
-          message:
-            'Standart Steam Web API bağlandı ancak Wishlist ve Lisans raporları için Finansal API Grubu yetkisi gereklidir.',
-        };
-      }
+    if (resp.status === 403 || resp.status === 401) {
       return {
         success: false,
-        message: '403 Yetkisiz: Valve anahtarı reddetti.',
+        isFinancialKey: false,
+        message:
+          'Valve 403 Yetkisiz: Bu anahtar Steamworks Finansal API Grubu yetkisine sahip değil. partner.steamgames.com > Manage Groups bölümünden Finansal API anahtarı oluşturun.',
       };
     }
+
+    if (!resp.ok) {
+      return {
+        success: false,
+        message: `Steamworks sunucusu hata döndürdü (HTTP ${resp.status}).`,
+      };
+    }
+
+    const json = await resp.json();
+    const dates: string[] = Array.isArray(json?.response?.dates) ? json.response.dates : [];
+    let partnerIdentity: PartnerIdentity | undefined;
+
+    // Son aktif tarihten gerçek Partner ID ve Partner Adını çek
+    if (dates.length > 0) {
+      const latestDate = normalizeSlashDate(dates[dates.length - 1]);
+      const sample = await fetchSingleDateDetailedSales(cleanKey, latestDate);
+      if (sample?.partnerId) {
+        partnerIdentity = {
+          partnerId: sample.partnerId,
+          partnerName: sample.partnerName || `Partner #${sample.partnerId}`,
+          verifiedAt: new Date().toISOString(),
+        };
+      }
+    }
+
+    return {
+      success: true,
+      isFinancialKey: true,
+      partnerIdentity,
+      message: partnerIdentity
+        ? `Steamworks Partner doğrulandı: ${partnerIdentity.partnerName} (Partner ID: ${partnerIdentity.partnerId})`
+        : 'Steamworks Partner Finansal API erişimi doğrulandı.',
+    };
   } catch (err: any) {
     return {
       success: false,
-      message: `Bağlantı hatası: ${err?.message || 'Bilinmiyor'}`,
+      message: `Bağlantı hatası: ${err?.message || 'Valve sunucusuna erişilemedi.'}`,
     };
   }
-
-  return { success: true, message: 'Anahtar kaydedildi.' };
 }
 
-export async function lookupSteamAppInfo(appId: string): Promise<{
-  name: string;
-  headerImage?: string;
-  isComingSoon: boolean;
-  releaseDate: string;
-  isFree: boolean;
-  genres: string;
-  price: string;
-} | null> {
-  if (!appId || !appId.trim()) return null;
+/**
+ * Steam Mağazasından AppID temel bilgilerini (ad, tür, kapak, demo ise bağlı ana oyun AppID'si) çeker.
+ */
+export async function lookupSteamAppInfo(appId: string): Promise<SteamAppLookupInfo | null> {
+  if (!appId || !/^\d+$/.test(appId.trim())) return null;
   const cleanId = appId.trim();
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6000);
+    const timer = setTimeout(() => controller.abort(), 7000);
     const resp = await fetch(
       `https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(cleanId)}&l=turkish`,
       { signal: controller.signal }
@@ -979,13 +1111,17 @@ export async function lookupSteamAppInfo(appId: string): Promise<{
           : 'Bağımsız Yapım';
 
         return {
-          name: d.name || 'Bilinmeyen Oyun',
+          appId: cleanId,
+          name: d.name || `App ${cleanId}`,
+          type: String(d.type || 'game').toLowerCase(),
           headerImage: d.header_image || undefined,
           isComingSoon: d.release_date?.coming_soon ?? false,
           releaseDate: d.release_date?.date || 'Belirtilmedi',
           isFree: Boolean(d.is_free),
           genres: genreList,
           price: d.price_overview?.final_formatted || (d.is_free ? 'Ücretsiz' : 'Yakında'),
+          fullgameAppId: d.fullgame?.appid ? String(d.fullgame.appid) : undefined,
+          fullgameName: d.fullgame?.name ? String(d.fullgame.name) : undefined,
         };
       }
     }
@@ -995,12 +1131,136 @@ export async function lookupSteamAppInfo(appId: string): Promise<{
   return null;
 }
 
+async function checkDirectPartnerWishlistOwnership(apiKey: string, appId: string): Promise<boolean> {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const dateStr = formatIsoDate(yesterday);
+
+  try {
+    const resp = await fetch(
+      `https://partner.steam-api.com/IPartnerFinancialsService/GetAppWishlistReporting/v001/?key=${encodeURIComponent(
+        apiKey.trim()
+      )}&appid=${encodeURIComponent(appId.trim())}&date=${dateStr}`
+    );
+    if (!resp.ok) return false;
+    const json = await resp.json();
+    return Boolean(json?.response?.app_min_date || json?.response?.wishlist_summary);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * SIKI SAHİPLİK DOĞRULAMASI:
+ * Girilen AppID'nin bağlı Steamworks Partner API anahtarına GERÇEKTEN ait olup olmadığını
+ * 3 katmanda Valve sunucularından doğrular. Başkasına ait veya rastgele AppID'leri kesin olarak reddeder.
+ */
+export async function verifyPartnerAppOwnership(
+  apiKey: string,
+  rawAppId: string
+): Promise<PartnerOwnershipVerification> {
+  const cleanKey = apiKey.trim();
+  const cleanAppId = rawAppId.trim();
+
+  if (!cleanKey || cleanKey.length < 16) {
+    return {
+      verified: false,
+      error:
+        'Oyun ekleyebilmek için önce Araçlar sekmesinden kendi Steamworks Partner Finansal API Anahtarınızı bağlamalısınız.',
+    };
+  }
+
+  if (!/^\d{3,10}$/.test(cleanAppId)) {
+    return {
+      verified: false,
+      error: 'Geçerli bir sayısal Steam AppID girin.',
+    };
+  }
+
+  // 1. Steam Mağazasından AppID kaydını doğrula
+  const appInfo = await lookupSteamAppInfo(cleanAppId);
+  if (!appInfo) {
+    return {
+      verified: false,
+      error: 'Bu AppID Steam üzerinde bulunamadı. Geçerli ve aktif bir Steam AppID girin.',
+    };
+  }
+
+  // 2. Partner satış/paket listesini ve doğrudan wishlist sahipliğini paralel kontrol et
+  const [directOwned, parentOwned, salesSync] = await Promise.all([
+    checkDirectPartnerWishlistOwnership(cleanKey, cleanAppId),
+    appInfo.fullgameAppId
+      ? checkDirectPartnerWishlistOwnership(cleanKey, appInfo.fullgameAppId)
+      : Promise.resolve(false),
+    syncPartnerSalesCache(cleanKey),
+  ]);
+
+  if (!salesSync.success) {
+    return {
+      verified: false,
+      error: salesSync.error || 'Steamworks Partner anahtarınız doğrulanamadı.',
+    };
+  }
+
+  const { cache } = salesSync;
+  const partnerIdentity: PartnerIdentity | undefined = cache.partnerId
+    ? {
+        partnerId: cache.partnerId,
+        partnerName: cache.partnerName || `Partner #${cache.partnerId}`,
+        verifiedAt: new Date().toISOString(),
+      }
+    : undefined;
+
+  // Paket adı eşleşmesi (Playtest / Demo paketleri için)
+  const normalizedName = appInfo.name.toLowerCase().trim();
+  let matchedPackageId: number | undefined;
+
+  for (const [pkgIdStr, pkgName] of Object.entries(cache.packageNames)) {
+    if (pkgName.toLowerCase().trim() === normalizedName) {
+      matchedPackageId = Number(pkgIdStr);
+      break;
+    }
+  }
+
+  const inOwnedApps = cache.ownedAppIds.includes(cleanAppId);
+
+  const isOwned = directOwned || parentOwned || inOwnedApps || Boolean(matchedPackageId);
+
+  if (!isOwned) {
+    return {
+      verified: false,
+      appInfo,
+      error: `"${appInfo.name}" (${cleanAppId}) bağlı Steamworks Partner hesabınıza ait değil. Başka geliştiricilerin oyunları eklenemez.`,
+    };
+  }
+
+  // Oyun türünü otomatik belirle
+  const lowerName = appInfo.name.toLowerCase();
+  let detectedStatus: GameStatus = 'released';
+  if (lowerName.includes('playtest')) {
+    detectedStatus = 'playtest';
+  } else if (appInfo.type === 'demo' || lowerName.includes('demo')) {
+    detectedStatus = 'demo';
+  } else if (appInfo.isComingSoon) {
+    detectedStatus = 'unreleased';
+  }
+
+  return {
+    verified: true,
+    appInfo,
+    detectedStatus,
+    parentAppId: appInfo.fullgameAppId,
+    partnerPackageId: matchedPackageId,
+    partnerIdentity,
+  };
+}
+
 // ---------- 4. ANA CANLI VERİ TOPLAYICI (HER OYUN TÜRÜ İÇİN TAM VE GERÇEK VERİ) ----------
 
 export async function fetchSteamMetrics(game: GameInfo, apiKey?: string): Promise<SteamMetrics> {
   const appId = game.steamAppId;
   const isDemo = game.status === 'demo';
-  const isPlaytest = game.status === 'playtest' || appId === '4269450';
+  const isPlaytest = game.status === 'playtest';
   const isUnreleased = game.status === 'unreleased';
 
   let liveCCU = 0;
@@ -1014,7 +1274,6 @@ export async function fetchSteamMetrics(game: GameInfo, apiKey?: string): Promis
   };
   let storeDetails: any = null;
 
-  // 1. Genel Steam Web API + Mağaza + İnceleme + Takipçi sorgularını paralel çalıştır
   if (appId) {
     await Promise.all([
       (async () => {
@@ -1088,7 +1347,6 @@ export async function fetchSteamMetrics(game: GameInfo, apiKey?: string): Promis
     ]);
   }
 
-  // 2. Steamworks Partner Financials API (Wishlist + Detailed Sales paralel!)
   let isLivePartnerData = false;
   let partnerApiMessage: string | undefined;
 
@@ -1106,13 +1364,18 @@ export async function fetchSteamMetrics(game: GameInfo, apiKey?: string): Promis
 
   let salesData: PartnerSalesAggregated | null = null;
 
+  // Demo ise bağlı ana oyunun AppID'sini dinamik olarak Store verisinden veya kayıtlı parentAppId'den al
+  const resolvedParentAppId =
+    game.parentAppId || (storeDetails?.fullgame?.appid ? String(storeDetails.fullgame.appid) : undefined);
+
   if (apiKey && apiKey.trim().length >= 16) {
     const cleanKey = apiKey.trim();
-    const needsWishlist = !isPlaytest;
-    const targetWishlistAppId = isDemo || appId === '5302560' || !appId ? '4248140' : appId;
+    const targetWishlistAppId = isDemo ? resolvedParentAppId : !isPlaytest ? appId : undefined;
 
     const [wishlistRes, detailedSalesRes] = await Promise.all([
-      needsWishlist ? fetchLiveWishlistReporting(cleanKey, targetWishlistAppId, 7) : Promise.resolve(null),
+      targetWishlistAppId
+        ? fetchLiveWishlistReporting(cleanKey, targetWishlistAppId, 7)
+        : Promise.resolve(null),
       fetchPartnerDetailedSalesForGame(cleanKey, game),
     ]);
 
@@ -1129,7 +1392,7 @@ export async function fetchSteamMetrics(game: GameInfo, apiKey?: string): Promis
       wishlistLanguages = wishlistRes.languages || [];
       wishlistHistory = wishlistRes.history || [];
       wishlistCountries = wishlistRes.countries || [];
-    } else if (wishlistRes?.error) {
+    } else if (wishlistRes?.error && !isDemo) {
       partnerApiMessage = wishlistRes.error;
     }
 
@@ -1141,16 +1404,16 @@ export async function fetchSteamMetrics(game: GameInfo, apiKey?: string): Promis
     }
 
     if (isLivePartnerData && !partnerApiMessage) {
-      partnerApiMessage = 'Steamworks Partner API Canlı Bağlı';
+      partnerApiMessage = salesData?.partnerIdentity
+        ? `${salesData.partnerIdentity.partnerName} (Partner #${salesData.partnerIdentity.partnerId}) • Canlı`
+        : 'Steamworks Partner API Canlı Bağlı';
     }
   }
 
   const headerImage =
     storeDetails?.header_image ||
     game.headerImage ||
-    (isPlaytest
-      ? 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4248140/2ae02275837416bab1105e9778b79d3c8f8ffb8d/header.jpg'
-      : `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`);
+    (appId ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg` : undefined);
 
   const releaseDateText =
     storeDetails?.release_date?.date ||
@@ -1172,7 +1435,7 @@ export async function fetchSteamMetrics(game: GameInfo, apiKey?: string): Promis
     todayTotalUnits: salesData?.todayTotalUnits || 0,
     last7DaysUnits: salesData?.last7DaysUnits || 0,
     last30DaysUnits: salesData?.last30DaysUnits || 0,
-    packageId: salesData?.packageId,
+    packageId: salesData?.packageId || game.partnerPackageId,
     packageName: salesData?.packageName,
     keyRequestsCount: salesData?.keyRequestsCount || 0,
   };
@@ -1184,17 +1447,14 @@ export async function fetchSteamMetrics(game: GameInfo, apiKey?: string): Promis
       ? Math.round((units.lifetimeUnitsReturned / units.lifetimeSteamUnits) * 1000) / 10
       : 0;
 
-  // Demo için ana oyun wishlist'i ile gerçek Demo -> Wishlist dönüşüm oranı
   const demoToWishlistRate =
     isDemo && units.lifetimeFreeLicenses > 0 && wishlistTotal > 0
       ? Math.round((wishlistTotal / units.lifetimeFreeLicenses) * 1000) / 10
       : 0;
 
-  const displayWishlistTotal = isPlaytest ? 0 : isDemo ? 0 : wishlistTotal;
+  const displayWishlistTotal = isPlaytest || isDemo ? 0 : wishlistTotal;
   const retentionPercent =
-    totalAddsAllTime > 0
-      ? Math.round((wishlistTotal / totalAddsAllTime) * 1000) / 10
-      : 0;
+    totalAddsAllTime > 0 ? Math.round((wishlistTotal / totalAddsAllTime) * 1000) / 10 : 0;
 
   const partnerDashboard: SteamworksStats = {
     lifetimeRevenueGross: grossUSD,
@@ -1287,16 +1547,15 @@ export async function fetchSteamMetrics(game: GameInfo, apiKey?: string): Promis
   };
 }
 
-export const ECHOPHOBIA_STEAM_METRICS: SteamMetrics = {
-  appId: '4248140',
-  gameName: 'Echophobia',
+export const EMPTY_STEAM_METRICS: SteamMetrics = {
+  appId: '',
+  gameName: '',
   status: 'unreleased',
-  headerImage:
-    'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4248140/2ae02275837416bab1105e9778b79d3c8f8ffb8d/header.jpg',
-  releaseDateText: 'Şubat 2027',
-  isComingSoon: true,
+  headerImage: undefined,
+  releaseDateText: '',
+  isComingSoon: false,
   isFree: false,
-  priceFormatted: 'Yakında',
+  priceFormatted: '',
   isLivePartnerData: false,
   partnerKeyVerified: false,
   partnerApiMessage: '',

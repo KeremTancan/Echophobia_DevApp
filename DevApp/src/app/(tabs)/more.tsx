@@ -22,7 +22,12 @@ import { useDevTasks } from '../../hooks/useDevTasks';
 import { testSteamworksApiKey } from '../../services/steamService';
 
 export default function MoreScreen() {
-  const { steamworksApiKey, setSteamworksApiKey, isApiKeyConfigured, activeGame } = useGame();
+  const {
+    steamworksApiKey,
+    setSteamworksApiKey,
+    isApiKeyConfigured,
+    partnerIdentity,
+  } = useGame();
   const { user, logout, refreshSteamProfile } = useAuth();
   const { stats: taskStats } = useDevTasks();
 
@@ -38,8 +43,8 @@ export default function MoreScreen() {
 
   const handleTestAndSaveKey = async () => {
     if (!apiKeyInput.trim()) {
-      setSteamworksApiKey('');
-      setTestResult({ success: false, message: 'Anahtar temizlendi. Herkese açık mod aktif.' });
+      setSteamworksApiKey('', null);
+      setTestResult({ success: false, message: 'Partner anahtarı temizlendi.' });
       return;
     }
 
@@ -47,10 +52,10 @@ export default function MoreScreen() {
     setTestResult(null);
 
     try {
-      const res = await testSteamworksApiKey(apiKeyInput.trim(), activeGame.steamAppId);
+      const res = await testSteamworksApiKey(apiKeyInput.trim());
       setTestResult(res);
       if (res.success) {
-        setSteamworksApiKey(apiKeyInput.trim());
+        setSteamworksApiKey(apiKeyInput.trim(), res.partnerIdentity || null);
       }
     } catch {
       setTestResult({ success: false, message: 'Bağlantı hatası oluştu.' });
@@ -212,8 +217,17 @@ export default function MoreScreen() {
           </View>
 
           <Text style={styles.apiDesc}>
-            Gerçek Wishlist, günlük ekleme/silme ve satış verilerini Valve&apos;dan canlı çekmek için Steamworks Publisher API anahtarınızı girin:
+            Şirket / geliştirici Partner kimliğinizi doğrulamak ve yalnızca size ait oyunların gizli Wishlist, lisans ve satış verilerini Valve&apos;dan çekmek için Finansal API Grubu anahtarınızı girin:
           </Text>
+
+          {partnerIdentity && (
+            <View style={styles.partnerInfoPill}>
+              <Ionicons name="business-outline" size={14} color={COLORS.success} />
+              <Text style={styles.partnerInfoText}>
+                Doğrulanan Partner: {partnerIdentity.partnerName} (ID: {partnerIdentity.partnerId})
+              </Text>
+            </View>
+          )}
 
           <View style={styles.keyInputRow}>
             <TextInput
@@ -325,7 +339,7 @@ export default function MoreScreen() {
         </View>
 
         <View style={styles.footer}>
-          <Text style={styles.footerText}>Echophobia DevApp • v1.0.0 Pro</Text>
+          <Text style={styles.footerText}>Steam DevApp • v1.0.0</Text>
         </View>
       </ScrollView>
     </View>
@@ -514,7 +528,23 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     fontSize: 11,
     lineHeight: 16,
-    marginBottom: 12,
+    marginBottom: 10,
+  },
+  partnerInfoPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: COLORS.successSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 9,
+    marginBottom: 10,
+  },
+  partnerInfoText: {
+    color: COLORS.success,
+    fontSize: 11,
+    fontWeight: '700',
+    flex: 1,
   },
   keyInputRow: {
     flexDirection: 'row',

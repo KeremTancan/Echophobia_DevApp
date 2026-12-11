@@ -130,7 +130,7 @@ export default function SteamLoginScreen() {
         <View style={styles.logoBadge}>
           <Ionicons name="logo-steam" size={38} color={COLORS.accent} />
         </View>
-        <Text style={styles.brandTitle}>Echophobia DevApp</Text>
+        <Text style={styles.brandTitle}>Steam DevApp</Text>
         <Text style={styles.brandSubtitle}>Steamworks Geliştirici & Telemetri Paneli</Text>
       </View>
 

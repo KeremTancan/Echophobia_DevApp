@@ -40,6 +40,7 @@ export default function SteamScreen() {
     allGames,
     selectGame,
     isApiKeyConfigured,
+    partnerIdentity,
     steamMetrics: metrics,
     isLoadingData,
     isGlobalRefreshing,
@@ -50,11 +51,10 @@ export default function SteamScreen() {
 
   const [detailTab, setDetailTab] = useState<DetailTab>('overview');
 
-  const isDemo = activeGame.status === 'demo';
-  const isPlaytest = activeGame.status === 'playtest';
-  const isUnreleased = activeGame.status === 'unreleased';
+  const isDemo = activeGame?.status === 'demo';
+  const isPlaytest = activeGame?.status === 'playtest';
+  const isUnreleased = activeGame?.status === 'unreleased';
 
-  // Playtest için inceleme sekmesi yoktur; Playtest seçilince aktif sekme 'reviews' ise 'overview' göster
   const effectiveTab: DetailTab = isPlaytest && detailTab === 'reviews' ? 'overview' : detailTab;
 
   const trendMax = useMemo(() => {
@@ -63,12 +63,72 @@ export default function SteamScreen() {
   }, [metrics]);
 
   const openSteamStore = () => {
+    if (!activeGame) return;
     if (activeGame.status === 'playtest') {
       Linking.openURL('https://partner.steamgames.com/');
     } else if (activeGame.steamAppId) {
       Linking.openURL(`https://store.steampowered.com/app/${activeGame.steamAppId}/`);
     }
   };
+
+  if (!activeGame) {
+    return (
+      <View style={styles.container}>
+        <HeaderBar />
+        <ScrollView contentContainerStyle={styles.onboardingScroll}>
+          <View style={styles.onboardingCard}>
+            <View style={styles.onboardingIconBox}>
+              <Ionicons name="logo-steam" size={28} color={COLORS.accent} />
+            </View>
+            <Text style={styles.onboardingTitle}>Steamworks Panelini Başlatın</Text>
+            <Text style={styles.onboardingDesc}>
+              Geliştiricilere özel gizli Wishlist, lisans ve gelir raporlarını görmek için iki adımı tamamlayın:
+            </Text>
+
+            <View style={styles.onboardingSteps}>
+              <View style={styles.onboardingStepRow}>
+                <Ionicons
+                  name={isApiKeyConfigured ? 'checkmark-circle' : 'ellipse-outline'}
+                  size={18}
+                  color={isApiKeyConfigured ? COLORS.success : COLORS.accent}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.onboardingStepTitle}>1. Partner Finansal API Anahtarını Bağla</Text>
+                  <Text style={styles.onboardingStepSub}>
+                    {partnerIdentity
+                      ? `Bağlandı: ${partnerIdentity.partnerName} (Partner #${partnerIdentity.partnerId})`
+                      : isApiKeyConfigured
+                      ? 'Steamworks Partner API anahtarı bağlı'
+                      : 'Araçlar sekmesinden kendi Steamworks anahtarınızı girin'}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.onboardingStepRow}>
+                <Ionicons name="ellipse-outline" size={18} color={COLORS.ocean} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.onboardingStepTitle}>2. Kendi Oyununuzu AppID ile Doğrulayın</Text>
+                  <Text style={styles.onboardingStepSub}>
+                    Üst çubuktaki &quot;Oyun Ekle&quot; butonuna basıp yalnızca kendi Partner hesabınıza ait AppID&apos;yi ekleyin.
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {!isApiKeyConfigured && (
+              <TouchableOpacity
+                style={styles.onboardingBtn}
+                onPress={() => router.push('/(tabs)/more')}
+              >
+                <Ionicons name="key-outline" size={16} color={COLORS.bgDark} />
+                <Text style={styles.onboardingBtnText}>Araçlar&apos;da API Anahtarını Bağla</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
 
   if (isLoadingData && !metrics) {
     return (
@@ -105,7 +165,9 @@ export default function SteamScreen() {
     ? { label: 'Çıkış Öncesi', color: COLORS.accent, bg: COLORS.accentSoft }
     : { label: 'Tam Sürüm', color: COLORS.success, bg: COLORS.successSoft };
 
-  const demoGame = allGames.find((g) => g.status === 'demo');
+  const demoGame = allGames.find(
+    (g) => g.status === 'demo' && (!g.parentAppId || g.parentAppId === activeGame.steamAppId)
+  );
   const topCountry = metrics.regions[0];
 
   // Oyun türüne özel 2x2 KPI Kartları (alakasız metrik yok!)
@@ -579,7 +641,7 @@ export default function SteamScreen() {
             <View style={styles.card}>
               <View style={styles.cardTitleRow}>
                 <Text style={styles.cardTitle}>{tableTitle}</Text>
-                {activeGame.id === 'echophobia_main' && demoGame && (
+                {isUnreleased && demoGame && (
                   <TouchableOpacity onPress={() => selectGame(demoGame.id)}>
                     <Text style={styles.switchDemoText}>Demo&apos;ya Geç →</Text>
                   </TouchableOpacity>
@@ -1103,5 +1165,79 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
     fontSize: 13,
     fontWeight: '600',
+  },
+  onboardingScroll: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    padding: 20,
+  },
+  onboardingCard: {
+    backgroundColor: COLORS.bgCard,
+    borderRadius: 22,
+    padding: 22,
+    alignItems: 'center',
+  },
+  onboardingIconBox: {
+    width: 60,
+    height: 60,
+    borderRadius: 18,
+    backgroundColor: COLORS.accentSoft,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  onboardingTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 18,
+    fontWeight: '800',
+    textAlign: 'center',
+    marginBottom: 6,
+  },
+  onboardingDesc: {
+    color: COLORS.textSecondary,
+    fontSize: 12.5,
+    lineHeight: 18,
+    textAlign: 'center',
+    marginBottom: 18,
+  },
+  onboardingSteps: {
+    width: '100%',
+    gap: 12,
+    backgroundColor: COLORS.bgCardSubtle,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 16,
+  },
+  onboardingStepRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  onboardingStepTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  onboardingStepSub: {
+    color: COLORS.textMuted,
+    fontSize: 11.5,
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  onboardingBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: COLORS.accent,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderRadius: 12,
+    width: '100%',
+  },
+  onboardingBtnText: {
+    color: COLORS.bgDark,
+    fontSize: 13,
+    fontWeight: '800',
   },
 });

@@ -118,7 +118,7 @@ export default function AnalyticsScreen() {
           category: 'steam',
           spec: {
             type: 'bar',
-            title: `${activeGame.name} — 7 Günlük Wishlist Trendi`,
+            title: `${activeGame?.name || 'Steam'} — 7 Günlük Trend`,
             subtitle: `Canlı toplam: ${steam.wishlist.total.toLocaleString()} wishlist`,
             items: steam.trendHistory.map((pt) => ({
               label: pt.label,
@@ -166,7 +166,7 @@ export default function AnalyticsScreen() {
     });
 
     return list;
-  }, [telemetry, steam, activeGame.name, taskStats]);
+  }, [telemetry, steam, activeGame?.name, taskStats]);
 
   const visibleCharts = useMemo(() => {
     if (activeCategory === 'all') return allCharts;
@@ -182,7 +182,9 @@ export default function AnalyticsScreen() {
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
           <Text style={styles.topTitle}>Analiz & Veri Grafikleri</Text>
-          <Text style={styles.topSubtitle}>{activeGame.name} • Canlı Görselleştirme Merkezi</Text>
+          <Text style={styles.topSubtitle}>
+            {activeGame?.name || 'Stüdyo'} • Canlı Görselleştirme Merkezi
+          </Text>
         </View>
         <TouchableOpacity
           style={styles.copilotQuickBtn}

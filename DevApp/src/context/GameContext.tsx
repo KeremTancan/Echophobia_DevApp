@@ -1,7 +1,7 @@
 // src/context/GameContext.tsx
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { GameInfo, GameStatus, SteamworksStats } from '../types/models';
+import { GameInfo, GameStatus, PartnerIdentity, SteamworksStats } from '../types/models';
 import { fetchSteamMetrics, SteamMetrics } from '../services/steamService';
 import {
   fetchLiveGameTelemetry,
@@ -10,65 +10,28 @@ import {
   FALLBACK_TELEMETRY_STATS,
 } from '../services/telemetryService';
 
-export type { GameInfo, GameStatus, SteamworksStats };
+export type { GameInfo, GameStatus, PartnerIdentity, SteamworksStats };
 
-export const INITIAL_GAMES: GameInfo[] = [
-  {
-    id: 'echophobia_main',
-    name: 'Echophobia',
-    genre: 'Asymmetric Horror (1v3)',
-    steamAppId: '4248140',
-    icon: 'game-controller',
-    headerImage:
-      'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4248140/2ae02275837416bab1105e9778b79d3c8f8ffb8d/header.jpg',
-    status: 'unreleased',
-    isLive: false,
-    activePlayersCCU: 0,
-    totalWishlists: 0,
-    releaseDateText: 'Şubat 2027',
-  },
-  {
-    id: 'echophobia_demo',
-    name: 'Echophobia Demo',
-    genre: 'Asymmetric Horror Demo',
-    steamAppId: '5302560',
-    icon: 'flask',
-    headerImage:
-      'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5302560/5f130f2c8c52afdad1540d1afd41721e6769773b/header.jpg',
-    status: 'demo',
-    isLive: true,
-    activePlayersCCU: 0,
-    totalWishlists: 0,
-    releaseDateText: '27 Eyl 2026',
-  },
-  {
-    id: 'echophobia_playtest',
-    name: 'Echophobia Playtest',
-    genre: 'Kapalı Test Sürümü',
-    steamAppId: '4269450',
-    icon: 'shield-checkmark',
-    headerImage:
-      'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4248140/2ae02275837416bab1105e9778b79d3c8f8ffb8d/header.jpg',
-    status: 'playtest',
-    isLive: false,
-    activePlayersCCU: 0,
-    totalWishlists: 0,
-    releaseDateText: 'Playtest Aktif',
-  },
-];
+const GAMES_STORAGE_KEY = '@devapp_games_v2';
+const API_KEY_STORAGE_KEY = '@devapp_partner_api_key_v2';
+const PARTNER_IDENTITY_KEY = '@devapp_partner_identity_v2';
+
+export const INITIAL_GAMES: GameInfo[] = [];
 
 interface GameContextType {
-  activeGame: GameInfo;
+  activeGame: GameInfo | null;
   allGames: GameInfo[];
   steamworksApiKey: string;
   isApiKeyConfigured: boolean;
+  partnerIdentity: PartnerIdentity | null;
   steamMetrics: SteamMetrics | null;
   telemetryStats: GameTelemetryStats;
   isLoadingData: boolean;
   isGlobalRefreshing: boolean;
   globalSyncMessage: string | null;
   lastSyncedAt: string;
-  setSteamworksApiKey: (key: string) => void;
+  setSteamworksApiKey: (key: string, identity?: PartnerIdentity | null) => void;
+  setPartnerIdentity: (identity: PartnerIdentity | null) => void;
   selectGame: (gameId: string) => void;
   addNewGame: (game: Omit<GameInfo, 'id'>) => GameInfo;
   deleteGame: (gameId: string) => boolean;
@@ -82,12 +45,10 @@ const GameContext = createContext<GameContextType | undefined>(undefined);
 
 export function GameProvider({ children }: { children: React.ReactNode }) {
   const [allGames, setAllGames] = useState<GameInfo[]>(INITIAL_GAMES);
-  const [activeGameId, setActiveGameId] = useState<string>('echophobia_main');
-  const [steamworksApiKey, setSteamworksApiKeyState] = useState<string>(
-    'CE7D84A63EE542BB79AC8E598761B09F'
-  );
+  const [activeGameId, setActiveGameId] = useState<string>('');
+  const [steamworksApiKey, setSteamworksApiKeyState] = useState<string>('');
+  const [partnerIdentity, setPartnerIdentityState] = useState<PartnerIdentity | null>(null);
 
-  // Merkezi canlı veri deposu (tüm sekmeler & ekranlar buradan beslenir)
   const [metricsByGameId, setMetricsByGameId] = useState<Record<string, SteamMetrics>>({});
   const [telemetryStats, setTelemetryStats] = useState<GameTelemetryStats>(FALLBACK_TELEMETRY_STATS);
   const [isLoadingData, setIsLoadingData] = useState<boolean>(true);
@@ -108,7 +69,16 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   const saveGamesToStorage = useCallback((games: GameInfo[]) => {
     setAllGames(games);
-    AsyncStorage.setItem('@all_games_data', JSON.stringify(games)).catch(() => {});
+    AsyncStorage.setItem(GAMES_STORAGE_KEY, JSON.stringify(games)).catch(() => {});
+  }, []);
+
+  const setPartnerIdentity = useCallback((identity: PartnerIdentity | null) => {
+    setPartnerIdentityState(identity);
+    if (identity) {
+      AsyncStorage.setItem(PARTNER_IDENTITY_KEY, JSON.stringify(identity)).catch(() => {});
+    } else {
+      AsyncStorage.removeItem(PARTNER_IDENTITY_KEY).catch(() => {});
+    }
   }, []);
 
   const applyMetricsToGameList = useCallback((metricsMap: Record<string, SteamMetrics>) => {
@@ -123,64 +93,77 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           totalWishlists: m.wishlist.total,
           headerImage: m.headerImage || g.headerImage,
           releaseDateText: m.releaseDateText || g.releaseDateText,
+          partnerPackageId: m.units.packageId || g.partnerPackageId,
           steamworksStats: m.partnerDashboard || g.steamworksStats,
         };
       });
-      AsyncStorage.setItem('@all_games_data', JSON.stringify(updated)).catch(() => {});
+      AsyncStorage.setItem(GAMES_STORAGE_KEY, JSON.stringify(updated)).catch(() => {});
       return updated;
     });
   }, []);
 
-  // Başlangıçta kayıtlı anahtar, oyun listesi ve yerel telemetriyi yükle
+  // Başlangıçta kullanıcının kendi kayıtlı anahtarını, partner kimliğini ve oyunlarını yükle
   useEffect(() => {
     let active = true;
 
     Promise.all([
-      AsyncStorage.getItem('@steamworks_api_key'),
-      AsyncStorage.getItem('@all_games_data'),
+      AsyncStorage.getItem(API_KEY_STORAGE_KEY),
+      AsyncStorage.getItem(PARTNER_IDENTITY_KEY),
+      AsyncStorage.getItem(GAMES_STORAGE_KEY),
       fetchLiveGameTelemetry(),
     ])
-      .then(([savedKey, savedGames, cachedTelemetry]) => {
+      .then(([savedKey, savedIdentity, savedGames, cachedTelemetry]) => {
         if (!active) return;
 
-        if (savedKey !== null) {
+        if (savedKey) {
           setSteamworksApiKeyState(savedKey);
-        } else {
-          AsyncStorage.setItem('@steamworks_api_key', 'CE7D84A63EE542BB79AC8E598761B09F').catch(
-            () => {}
-          );
+        }
+
+        if (savedIdentity) {
+          try {
+            const parsedId = JSON.parse(savedIdentity) as PartnerIdentity;
+            if (parsedId?.partnerId) {
+              setPartnerIdentityState(parsedId);
+            }
+          } catch {}
         }
 
         if (savedGames) {
           try {
-            const parsed = JSON.parse(savedGames);
+            const parsed = JSON.parse(savedGames) as GameInfo[];
             if (Array.isArray(parsed) && parsed.length > 0) {
               setAllGames(parsed);
+              setActiveGameId(parsed[0].id);
             }
           } catch {}
         }
 
         setTelemetryStats(cachedTelemetry);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (active) setIsLoadingData(false);
+      });
 
     return () => {
       active = false;
     };
   }, []);
 
-  const activeGame =
-    allGames.find((g) => g.id === activeGameId) || allGames[0] || INITIAL_GAMES[0];
-  const steamMetrics = metricsByGameId[activeGame.id] || null;
+  const activeGame: GameInfo | null =
+    allGames.find((g) => g.id === activeGameId) || allGames[0] || null;
+  const steamMetrics = activeGame ? metricsByGameId[activeGame.id] || null : null;
 
   // Aktif oyun veya API anahtarı değiştiğinde o oyunun canlı verilerini çek
   useEffect(() => {
-    let active = true;
     const targetGame =
-      allGamesRef.current.find((g) => g.id === activeGameId) ||
-      allGamesRef.current[0] ||
-      INITIAL_GAMES[0];
+      allGamesRef.current.find((g) => g.id === activeGameId) || allGamesRef.current[0] || null;
 
+    if (!targetGame) {
+      return;
+    }
+
+    let active = true;
     fetchSteamMetrics(targetGame, steamworksApiKey)
       .then((freshMetrics) => {
         if (!active) return;
@@ -199,17 +182,16 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     };
   }, [activeGameId, steamworksApiKey, applyMetricsToGameList]);
 
-  // GLOBAL YENİLEME: Herhangi bir sayfada aşağı çekildiğinde TÜM UYGULAMAYI günceller!
+  // GLOBAL YENİLEME: Herhangi bir sayfada yenileme tüm oyunlar + telemetriyi yeniler
   const refreshAllAppData = useCallback(async () => {
     if (isGlobalRefreshing) return;
     setIsGlobalRefreshing(true);
-    setGlobalSyncMessage('Tüm Steam ve telemetri verileri yenileniyor...');
+    setGlobalSyncMessage('Tüm veriler yenileniyor...');
 
     try {
       const gamesSnapshot = allGamesRef.current;
       const keySnapshot = apiKeyRef.current;
 
-      // 1. Önce aktif oyun + diğer tüm oyunların canlı Steam verilerini ve Telemetriyi paralel yenile
       const [steamResults, telemetrySyncRes] = await Promise.all([
         Promise.all(
           gamesSnapshot.map(async (g) => {
@@ -228,8 +210,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         freshMap[id] = metrics;
       });
 
-      setMetricsByGameId((prev) => ({ ...prev, ...freshMap }));
-      applyMetricsToGameList(freshMap);
+      if (Object.keys(freshMap).length > 0) {
+        setMetricsByGameId((prev) => ({ ...prev, ...freshMap }));
+        applyMetricsToGameList(freshMap);
+      }
       setTelemetryStats(telemetrySyncRes.stats);
 
       const nowStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
@@ -245,29 +229,31 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     }
   }, [isGlobalRefreshing, applyMetricsToGameList]);
 
-  const setSteamworksApiKey = (key: string) => {
-    const trimmed = key.trim();
-    setSteamworksApiKeyState(trimmed);
-    if (trimmed) {
-      AsyncStorage.setItem('@steamworks_api_key', trimmed).catch(() => {});
-    } else {
-      AsyncStorage.removeItem('@steamworks_api_key').catch(() => {});
+  const setSteamworksApiKey = useCallback(
+    (key: string, identity?: PartnerIdentity | null) => {
+      const trimmed = key.trim();
+      setSteamworksApiKeyState(trimmed);
       setMetricsByGameId({});
-      const cleared = allGames.map((g) => ({
-        ...g,
-        totalWishlists: 0,
-        steamworksStats: undefined,
-      }));
-      saveGamesToStorage(cleared);
-    }
-  };
+
+      if (trimmed) {
+        AsyncStorage.setItem(API_KEY_STORAGE_KEY, trimmed).catch(() => {});
+        if (identity !== undefined) {
+          setPartnerIdentity(identity);
+        }
+      } else {
+        AsyncStorage.removeItem(API_KEY_STORAGE_KEY).catch(() => {});
+        setPartnerIdentity(null);
+      }
+    },
+    [setPartnerIdentity]
+  );
 
   const isApiKeyConfigured = Boolean(steamworksApiKey && steamworksApiKey.trim().length >= 16);
 
   const updateGame = useCallback((gameId: string, updates: Partial<GameInfo>) => {
     setAllGames((prev) => {
       const updated = prev.map((g) => (g.id === gameId ? { ...g, ...updates } : g));
-      AsyncStorage.setItem('@all_games_data', JSON.stringify(updated)).catch(() => {});
+      AsyncStorage.setItem(GAMES_STORAGE_KEY, JSON.stringify(updated)).catch(() => {});
       return updated;
     });
   }, []);
@@ -279,7 +265,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
       try {
         const resp = await fetch(
-          `https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=${target.steamAppId}`
+          `https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=${encodeURIComponent(
+            target.steamAppId
+          )}`
         );
         if (resp.ok) {
           const json = await resp.json();
@@ -304,20 +292,24 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       ...gameData,
       id: newId,
     };
-    const updated = [...allGames, newGame];
+    const updated = [...allGamesRef.current, newGame];
+    allGamesRef.current = updated;
     saveGamesToStorage(updated);
     setActiveGameId(newId);
     return newGame;
   };
 
   const deleteGame = (gameId: string): boolean => {
-    if (allGames.length <= 1) {
-      return false;
-    }
-    const filtered = allGames.filter((g) => g.id !== gameId);
+    const filtered = allGamesRef.current.filter((g) => g.id !== gameId);
+    allGamesRef.current = filtered;
     saveGamesToStorage(filtered);
+    setMetricsByGameId((prev) => {
+      const next = { ...prev };
+      delete next[gameId];
+      return next;
+    });
     if (activeGameId === gameId) {
-      setActiveGameId(filtered[0].id);
+      setActiveGameId(filtered[0]?.id || '');
     }
     return true;
   };
@@ -355,7 +347,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           },
         };
       });
-      AsyncStorage.setItem('@all_games_data', JSON.stringify(updated)).catch(() => {});
+      AsyncStorage.setItem(GAMES_STORAGE_KEY, JSON.stringify(updated)).catch(() => {});
       return updated;
     });
   };
@@ -367,6 +359,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         allGames,
         steamworksApiKey,
         isApiKeyConfigured,
+        partnerIdentity,
         steamMetrics,
         telemetryStats,
         isLoadingData,
@@ -374,6 +367,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         globalSyncMessage,
         lastSyncedAt,
         setSteamworksApiKey,
+        setPartnerIdentity,
         selectGame,
         addNewGame,
         deleteGame,

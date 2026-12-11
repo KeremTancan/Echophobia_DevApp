@@ -20,11 +20,20 @@ export interface SteamworksStats {
   lastUpdated?: string;
 }
 
+export interface PartnerIdentity {
+  partnerId: string;
+  partnerName: string;
+  verifiedAt: string;
+}
+
 export interface GameInfo {
   id: string;
   name: string;
   genre: string;
   steamAppId: string;
+  parentAppId?: string;
+  partnerPackageId?: number;
+  partnerId?: string;
   icon?: string;
   headerImage?: string;
   status: GameStatus;
@@ -85,4 +94,68 @@ export interface AnalyticsChartSpec {
   primaryLabel?: string;
   secondaryLabel?: string;
   items: AnalyticsChartPoint[];
+}
+
+// ============================================================
+// AI Copilot Backend (api_server.py) JSON Şemaları
+// ============================================================
+export interface CopilotBarDatum {
+  label: string;
+  value: number;
+  color?: string;
+}
+
+export interface CopilotBarChartVisual {
+  type: 'bar_chart';
+  title: string;
+  unit?: string;
+  data: CopilotBarDatum[];
+}
+
+export interface CopilotTableVisual {
+  type: 'table';
+  title: string;
+  headers: string[];
+  rows: string[][];
+}
+
+export interface CopilotMetricCardItem {
+  label: string;
+  value: string;
+  subtitle?: string;
+  tone?: 'danger' | 'success' | 'warning' | 'info';
+}
+
+export interface CopilotMetricCardsVisual {
+  type: 'metric_cards';
+  title: string;
+  cards: CopilotMetricCardItem[];
+}
+
+export type CopilotVisualPayload =
+  | CopilotBarChartVisual
+  | CopilotTableVisual
+  | CopilotMetricCardsVisual;
+
+export interface CopilotMeta {
+  intent?: string;
+  confidence?: number;
+  entities?: Record<string, string[]>;
+  semantic_sim?: number;
+  top_attended_tokens?: [string, number][];
+  rag_sources?: { title: string; score: number }[];
+  engine?: string;
+  memory_turns?: number;
+}
+
+export interface CopilotHealthStatus {
+  status: string;
+  service?: string;
+  version?: string;
+  llm_available: boolean;
+  llm_model: string | null;
+  installed_models?: string[];
+  nlu_architecture?: string;
+  total_matches: number;
+  total_raw_files: number;
 }

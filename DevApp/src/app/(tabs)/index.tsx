@@ -17,6 +17,8 @@ import { useGame } from '../../context/GameContext';
 export default function OverviewScreen() {
   const {
     activeGame,
+    isApiKeyConfigured,
+    partnerIdentity,
     steamMetrics: steam,
     telemetryStats: telemetry,
     isGlobalRefreshing,
@@ -25,9 +27,9 @@ export default function OverviewScreen() {
   } = useGame();
 
   const latestMatch = telemetry.recentMatches[0];
-  const isDemo = activeGame.status === 'demo';
-  const isPlaytest = activeGame.status === 'playtest';
-  const isUnreleased = activeGame.status === 'unreleased';
+  const isDemo = activeGame?.status === 'demo';
+  const isPlaytest = activeGame?.status === 'playtest';
+  const isUnreleased = activeGame?.status === 'unreleased';
 
   return (
     <View style={styles.container}>
@@ -51,7 +53,37 @@ export default function OverviewScreen() {
           </View>
         )}
 
-        {/* Hero Steam Card: Duruma Göre Canlı & Türe Özel Metrikler */}
+        {/* Hero Steam Card veya Kurulum Rehberi */}
+        {!activeGame ? (
+          <View style={styles.heroCard}>
+            <View style={styles.heroTopRow}>
+              <Text style={styles.heroSub}>Geliştirici Kurulumu</Text>
+              <View style={styles.softTrendBadge}>
+                <Ionicons name="shield-checkmark-outline" size={12} color={COLORS.accent} />
+                <Text style={styles.softTrendText}>
+                  {partnerIdentity ? `Partner #${partnerIdentity.partnerId}` : 'Partner Doğrulama'}
+                </Text>
+              </View>
+            </View>
+            <Text style={[styles.heroMainValue, { fontSize: 22, marginVertical: 8 }]}>
+              {isApiKeyConfigured ? 'İlk Oyununuzu Ekleyin' : 'Steamworks Anahtarınızı Bağlayın'}
+            </Text>
+            <Text style={{ color: COLORS.textSecondary, fontSize: 12.5, lineHeight: 18, marginBottom: 14 }}>
+              {isApiKeyConfigured
+                ? 'Üst çubuktaki "Oyun Ekle" butonuna basarak yalnızca kendi Steamworks Partner hesabınıza ait AppID ile projenizi doğrulayın.'
+                : 'Kendi stüdyo oyunlarınızın gizli Steamworks verilerini çekmek için Araçlar sekmesinden Partner Finansal API Anahtarınızı bağlayın.'}
+            </Text>
+            {!isApiKeyConfigured && (
+              <TouchableOpacity
+                style={styles.setupCtaBtn}
+                onPress={() => router.push('/(tabs)/more')}
+              >
+                <Ionicons name="key-outline" size={15} color={COLORS.bgDark} />
+                <Text style={styles.setupCtaText}>Araçlar&apos;da API Anahtarını Bağla</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        ) : (
         <View style={styles.heroCard}>
           <View style={styles.heroTopRow}>
             <Text style={styles.heroSub}>
@@ -184,6 +216,7 @@ export default function OverviewScreen() {
             )}
           </View>
         </View>
+        )}
 
         {/* 2. Bölüm: Oyun Rol Dengesi (Hunter vs Runner) */}
         <View style={styles.card}>
@@ -539,5 +572,19 @@ const styles = StyleSheet.create({
     color: COLORS.accent,
     fontSize: 12,
     fontWeight: '600',
+  },
+  setupCtaBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: COLORS.accent,
+    paddingVertical: 11,
+    borderRadius: 12,
+  },
+  setupCtaText: {
+    color: COLORS.bgDark,
+    fontSize: 12.5,
+    fontWeight: '800',
   },
 });
