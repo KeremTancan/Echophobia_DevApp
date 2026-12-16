@@ -9,6 +9,7 @@ import {
   TextInput,
   TouchableOpacity,
   KeyboardAvoidingView,
+  Keyboard,
   Platform,
   Modal,
   ActivityIndicator,
@@ -64,8 +65,25 @@ export default function CopilotScreen() {
   const [syncingCloud, setSyncingCloud] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [expandedMetaId, setExpandedMetaId] = useState<string | null>(null);
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
 
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, () => {
+      setIsKeyboardOpen(true);
+      setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setIsKeyboardOpen(false);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const refreshHealth = useCallback(async (urlToCheck?: string) => {
     setCheckingHealth(true);
@@ -275,7 +293,8 @@ export default function CopilotScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
+      keyboardVerticalOffset={0}
     >
       <HeaderBar />
 
@@ -319,10 +338,13 @@ export default function CopilotScreen() {
 
       <FlatList
         ref={flatListRef}
+        style={styles.chatList}
         data={messages}
         keyExtractor={(item) => item.id}
         renderItem={renderMessage}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
         contentContainerStyle={styles.scrollContent}
         onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
         ListFooterComponent={
@@ -342,20 +364,27 @@ export default function CopilotScreen() {
         }
       />
 
-      {/* Hızlı Öneri Çipleri */}
-      <View style={styles.suggestionsContainer}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.suggestionsRow}>
-          {SUGGESTIONS.map((sug, idx) => (
-            <TouchableOpacity
-              key={idx}
-              style={styles.suggestionChip}
-              onPress={() => void sendMessage(sug)}
-            >
-              <Text style={styles.suggestionText}>{sug}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
+      {/* Hızlı Öneri Çipleri (klavye kapalıyken gösterilir) */}
+      {!isKeyboardOpen && (
+        <View style={styles.suggestionsContainer}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.suggestionsRow}
+          >
+            {SUGGESTIONS.map((sug, idx) => (
+              <TouchableOpacity
+                key={idx}
+                style={styles.suggestionChip}
+                onPress={() => void sendMessage(sug)}
+              >
+                <Text style={styles.suggestionText}>{sug}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      )}
 
       {/* Giriş Çubuğu */}
       <View style={styles.inputArea}>
@@ -365,8 +394,10 @@ export default function CopilotScreen() {
           placeholderTextColor={COLORS.textMuted}
           value={inputText}
           onChangeText={setInputText}
-          onSubmitEditing={() => void sendMessage()}
-          returnKeyType="send"
+          onFocus={() => setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 120)}
+          multiline
+          maxLength={1000}
+          textAlignVertical="center"
         />
         <TouchableOpacity
           style={[styles.sendButton, (!inputText.trim() || isTyping) && { opacity: 0.4 }]}
@@ -384,7 +415,7 @@ export default function CopilotScreen() {
         animationType="fade"
         onRequestClose={() => setSettingsOpen(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView style={styles.modalBackdrop} behavior="padding">
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Yerel AI Copilot Sunucusu</Text>
@@ -454,7 +485,7 @@ export default function CopilotScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </KeyboardAvoidingView>
   );
@@ -512,6 +543,9 @@ const styles = StyleSheet.create({
     color: COLORS.ocean,
     fontSize: 10.5,
     fontWeight: '700',
+  },
+  chatList: {
+    flex: 1,
   },
   scrollContent: {
     paddingHorizontal: 14,
@@ -641,7 +675,7 @@ const styles = StyleSheet.create({
   },
   inputArea: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     paddingHorizontal: 14,
     paddingVertical: 10,
     backgroundColor: COLORS.bgDark,
@@ -654,6 +688,8 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     paddingHorizontal: 16,
     paddingVertical: 10,
+    minHeight: 40,
+    maxHeight: 110,
     color: COLORS.textPrimary,
     fontSize: 13,
     borderWidth: 1,

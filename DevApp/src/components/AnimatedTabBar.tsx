@@ -1,6 +1,6 @@
 // src/components/AnimatedTabBar.tsx
 import React, { useState, useEffect, useRef } from 'react';
-import { View, TouchableOpacity, StyleSheet, LayoutChangeEvent } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, LayoutChangeEvent, Keyboard, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
@@ -137,7 +137,18 @@ export default function AnimatedTabBar({
 }: CustomTabBarProps) {
   const insets = useSafeAreaInsets();
   const [barWidth, setBarWidth] = useState(0);
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const initializedRef = useRef(false);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const showSub = Keyboard.addListener('keyboardDidShow', () => setIsKeyboardVisible(true));
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => setIsKeyboardVisible(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const tabCount = state.routes.length;
   const tabWidth = barWidth > 0 ? barWidth / tabCount : 0;
@@ -169,6 +180,10 @@ export default function AnimatedTabBar({
   const indicatorStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translateX.value }],
   }));
+
+  if (isKeyboardVisible) {
+    return null;
+  }
 
   return (
     <View style={[styles.wrapper, { paddingBottom: Math.max(8, insets.bottom) }]}>

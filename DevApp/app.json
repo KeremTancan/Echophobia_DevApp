@@ -4,18 +4,23 @@
     "slug": "DevApp",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/TancanaGames_Horse_1.png",
+    "icon": "./assets/images/icon.png",
     "scheme": "devapp",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/images/TancanaGames_Horse_1.png"
+      "icon": "./assets/images/icon.png",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true,
+          "NSAllowsArbitraryLoads": true
+        }
+      }
     },
     "android": {
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/TancanaGames_Horse_1.png",
-        "backgroundImage": "./assets/images/TancanaGames_Horse_1.png",
-        "monochromeImage": "./assets/images/TancanaGames_Horse_1.png"
+        "backgroundColor": "#0E1B2B",
+        "foregroundImage": "./assets/images/adaptive-icon.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.tancanagames.DevApp"
@@ -29,15 +34,16 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#0E1B2B",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 220
         }
       ],
       "expo-font",
       "expo-image",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      "./plugins/withCleartextTraffic"
     ],
     "experiments": {
       "typedRoutes": true,
