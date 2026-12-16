@@ -1,19 +1,16 @@
-# Steam DevApp (Expo / React Native)
+# Steam DevApp (`DevApp/`)
 
-Oyun geliştiricileri için Steam OpenID 2.0 kimlik doğrulaması, Steamworks Partner Financials API entegrasyonu, oyun içi telemetri analitiği, CRUD görev takibi ve AI Copilot desteği sunan mobil uygulama.
+Expo SDK 58 ve React Native 0.88.2 ile geliştirilen Steam DevApp mobil uygulamasının kaynak kod dizinidir. Özellik listesi, mimari diyagram ve ilk kurulum adımları için kök dizindeki [`../README.md`](../README.md) dosyasına bakabilirsiniz.
 
-Detaylı dokümantasyon, proje mimarisi ve build adımları için kök dizindeki [`../README.md`](../README.md) dosyasını inceleyin.
-
-## Hızlı Başlangıç
+## Komutlar
 
 ```bash
 npm install
 npx expo start -c
 ```
 
-## Komutlar
-
-- `npx expo start -c` — Temiz önbellekle Metro sunucusunu başlatır
-- `npx tsc --noEmit` — TypeScript tip kontrolü
-- `npm run lint` — ESLint kod kalitesi kontrolü
-- `eas build -p android --profile preview` — Kurulabilir Android APK oluşturur
+Diğer yardımcı komutlar:
+- `npx tsc --noEmit` (TypeScript tip kontrolü)
+- `npm run lint` (ESLint kontrolü)
+- `npx expo install --check` (Expo paket uyumluluk kontrolü)
+- `npx eas-cli build -p android --profile preview` (Telefona kurulabilir Android APK derlemesi)

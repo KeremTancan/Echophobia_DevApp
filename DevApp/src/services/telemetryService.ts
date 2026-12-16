@@ -34,6 +34,8 @@ export interface MatchSummary {
   dateIso: string;
   nlpTitle: string;
   nlpSummary: string;
+  nlpEngine?: string;
+  nlpVerified?: boolean;
   playerRoles: string[];
 }
 
@@ -106,59 +108,185 @@ function formatRelativeTime(dateStr?: string): string {
   return `${days} gün önce`;
 }
 
-// NLP Kural Tabanlı Dinamik Başlık & Mikro Özet Üretici
+// Yüksek Çeşitlilikli 8-Arketip Türkçe NLP Yerel Üretici (Çevrimdışı Yedek / %100 Sayısal Sadakat)
 function generateNLPStory(
   result: 'HUNTER_VICTORY' | 'RUNNERS_ESCAPED',
   durationSec: number,
   escapedCount: number,
   totalRunners: number,
   batteriesPlaced: number,
-  downs: number
-): { title: string; summary: string } {
+  downs: number,
+  revives = 0,
+  variantSeed = 0
+): { title: string; summary: string; engine: string } {
   const durationMin = Math.max(1, Math.round(durationSec / 60));
+  const totBat = 5;
+  let variants: { title: string; summary: string }[];
 
   if (result === 'HUNTER_VICTORY') {
-    if (durationSec < 180 && batteriesPlaced <= 2) {
-      return {
-        title: 'SWIFT MASSACRE!',
-        summary: `Avcı kaçışa fırsat tanımadı: ${escapedCount}/${totalRunners} kaçanla sadece ${batteriesPlaced} bataryanın ardından ${durationMin} dakikada tüm ekip avlandı.`,
-      };
+    if (batteriesPlaced === 0) {
+      variants = [
+        {
+          title: 'COMPLETE SHUTOUT!',
+          summary: `Ritüel hiç başlayamadı: 0/${totBat} batarya ve 0/${totalRunners} kaçanla Avcı ${durationMin} dakikada tam hakimiyet kurdu.`,
+        },
+        {
+          title: 'ZERO PROGRESS!',
+          summary: `Tek bir batarya bile takılamadı; Avcı ${durationMin} dakikada ${downs} düşürmeyle 0/${totalRunners} kaçanla oyunu kilitledi.`,
+        },
+        {
+          title: 'SILENCED IN DARKNESS!',
+          summary: `Karanlıkta mutlak susturma: 0/${totBat} batarya ile sıkışan ekip ${durationMin} dakikada Avcıya teslim oldu.`,
+        },
+        {
+          title: 'TOTAL LOCKDOWN!',
+          summary: `Sunağa tek enerji gitmeden bitti: Avcı ${durationMin} dakikada 0/${totalRunners} kaçanla kusursuz zafer aldı.`,
+        },
+      ];
+    } else if (durationSec < 180 && batteriesPlaced <= 2) {
+      variants = [
+        {
+          title: 'SWIFT MASSACRE!',
+          summary: `Avcı kaçışa fırsat tanımadı: 0/${totalRunners} kaçanla sadece ${batteriesPlaced}/${totBat} bataryanın ardından ${durationMin} dakikada tüm ekip avlandı.`,
+        },
+        {
+          title: 'EARLY EXTINCTION!',
+          summary: `Yıldırım hızında biten avda Avcı ${durationMin} dakikada ${downs} düşürmeyle ${batteriesPlaced}/${totBat} bataryalık direnişi sildi.`,
+        },
+        {
+          title: 'BLITZKRIEG HUNT!',
+          summary: `Göz açtırmayan baskı: ${batteriesPlaced}/${totBat} bataryada yakalanan ekip ${durationMin} dakikada 0/${totalRunners} kaçanla elendi.`,
+        },
+        {
+          title: 'BRUTAL SLAUGHTER!',
+          summary: `Nefes aldırmayan açılış: Avcı ${durationMin} dakikada ${downs} düşürme yapıp 0/${totalRunners} kaçanla avı tamamladı.`,
+        },
+      ];
+    } else if (batteriesPlaced >= totBat) {
+      variants = [
+        {
+          title: 'AMBUSH AT THE GATE!',
+          summary: `${batteriesPlaced}/${totBat} batarya tamamlandı ancak çıkış kapısında pusuya düşen ${totalRunners} kaçandan hiçbiri ${durationMin} dakikada sağ çıkamadı.`,
+        },
+        {
+          title: 'SO CLOSE YET FALLEN!',
+          summary: `Ritüel bitti ama kapı geçit vermedi: Avcı ${durationMin} dakikalık finalde 0/${totalRunners} kaçanla zaferi kopardı.`,
+        },
+        {
+          title: 'SLAUGHTER AT THE ALTAR!',
+          summary: `Kapının eşiğinde yıkım: ${batteriesPlaced}/${totBat} bataryaya rağmen ${downs} düşürme sonrası kimse sağ çıkamadı.`,
+        },
+        {
+          title: 'DENIED AT THE EXIT!',
+          summary: `Özgürlüğe bir adım kala pusu: ${durationMin} dakikalık maçta ${batteriesPlaced}/${totBat} batarya yetmedi, Avcı kazandı.`,
+        },
+      ];
+    } else if (durationSec >= 420) {
+      variants = [
+        {
+          title: 'WAR OF ATTRITION!',
+          summary: `${durationMin} dakikalık dişe diş mücadelede ${batteriesPlaced}/${totBat} batarya takıldı ancak ${downs} düşürme sonrası direniş çöktü.`,
+        },
+        {
+          title: 'BLOODY RESISTANCE!',
+          summary: `Uzun süren yıpratma savaşı: ${batteriesPlaced}/${totBat} batarya ve ${revives} kurtarmaya rağmen ${durationMin} dakikada 0/${totalRunners} kaçanla bitti.`,
+        },
+        {
+          title: 'EXHAUSTION CLAIMS ALL!',
+          summary: `Nefes kesen ${durationMin} dakikalık kovalamaca: Avcı ${downs} düşürmeyle ${batteriesPlaced}/${totBat} bataryada kalan ekibi tüketti.`,
+        },
+        {
+          title: 'ENDLESS NIGHTMARE!',
+          summary: `Bitmek bilmeyen gerilimde ${batteriesPlaced}/${totBat} batarya takılsa da ${durationMin} dakika sonunda Avcı tam hakimiyet kurdu.`,
+        },
+      ];
+    } else {
+      variants = [
+        {
+          title: 'QUICK COLLAPSE!',
+          summary: `Ritüel ${batteriesPlaced}/${totBat} bataryada durdu; Avcı ${durationMin} dakikada ${downs} düşürme ile 0/${totalRunners} kaçanla kazandı.`,
+        },
+        {
+          title: 'CRUSHED RESISTANCE!',
+          summary: `Organize olamayan ekip ${batteriesPlaced}/${totBat} bataryada takıldı ve ${durationMin} dakikada Avcı tarafından saf dışı bırakıldı.`,
+        },
+        {
+          title: 'PREY OUTCLASSED!',
+          summary: `Sert geçen ${durationMin} dakikalık avda ${batteriesPlaced}/${totBat} batarya yetersiz kaldı, 0/${totalRunners} kaçanla Avcı galip geldi.`,
+        },
+        {
+          title: 'NO ESCAPE!',
+          summary: `Planlar yarıda kaldı: ${downs} düşürme sonrası ${batteriesPlaced}/${totBat} bataryada dağılan ekip ${durationMin} dakikada elendi.`,
+        },
+      ];
     }
-    if (batteriesPlaced >= 5) {
-      return {
-        title: 'AMBUSH AT GATE!',
-        summary: `5 batarya tamamlandı ancak çıkış kapısında pusuya düşen ${totalRunners} kaçandan hiçbiri ${durationMin} dakikalık savaşta sağ çıkamadı.`,
-      };
-    }
-    if (durationSec >= 420) {
-      return {
-        title: 'WAR OF ATTRITION!',
-        summary: `${durationMin} dakikalık dişe diş mücadelede ${batteriesPlaced} batarya yerleştirildi ancak ${downs} düşürme sonrası kaçanların direnci çöktü.`,
-      };
-    }
-    return {
-      title: 'QUICK COLLAPSE!',
-      summary: `Ritüel henüz ${batteriesPlaced} bataryadayken çöktü; Avcı ${durationMin} dakikada ${downs} düşürme ile oyunu kopardı.`,
-    };
   } else {
-    // RUNNERS_ESCAPED
-    if (escapedCount === 3 && downs <= 2) {
-      return {
-        title: 'FLAWLESS ESCAPE!',
-        summary: `Kusursuz ekip çalışması: Tüm bataryaları ${durationMin} dakikada tamamlayan 3 kaçan da tek fire vermeden kurtuldu.`,
-      };
+    if (escapedCount >= totalRunners) {
+      variants = [
+        {
+          title: 'FLAWLESS ESCAPE!',
+          summary: `Kusursuz ekip çalışması: ${batteriesPlaced}/${totBat} bataryayı ${durationMin} dakikada tamamlayan ${escapedCount}/${totalRunners} kaçan da tek fire vermeden kurtuldu.`,
+        },
+        {
+          title: 'UNTOUCHED VICTORY!',
+          summary: `Tam kadro kurtuluş! Kaçanlar ${durationMin} dakikada ${batteriesPlaced}/${totBat} bataryayı mühürleyip ${escapedCount}/${totalRunners} kişiyle kapıdan çıktı.`,
+        },
+        {
+          title: 'PERFECT RUN!',
+          summary: `Avcıyı çaresiz bırakan tempo: ${batteriesPlaced}/${totBat} batarya ${durationMin} dakikada bitti ve ${escapedCount}/${totalRunners} kaçan özgürlüğe kavuştu.`,
+        },
+        {
+          title: 'TOTAL TRIUMPH!',
+          summary: `Kusursuz koordinasyonla ${durationMin} dakikada ritüeli bitiren ${escapedCount}/${totalRunners} kaçan tek kayıp vermeden haritayı terk etti.`,
+        },
+      ];
+    } else if (escapedCount === 1) {
+      variants = [
+        {
+          title: 'LONE SURVIVOR!',
+          summary: `Ağır kayıplara rağmen ${batteriesPlaced}/${totBat} batarya tamamlandı ve ${durationMin} dakikalık gerilimde 1/${totalRunners} kaçan tek başına kurtuldu.`,
+        },
+        {
+          title: 'ONE AGAINST DARKNESS!',
+          summary: `Karanlığa karşı son umut: ${downs} düşürmeye rağmen 1/${totalRunners} kaçan ${durationMin} dakikada kapıdan süzüldü.`,
+        },
+        {
+          title: 'FINAL BREATH ESCAPE!',
+          summary: `Nefes kesen son an! ${batteriesPlaced}/${totBat} bataryayı bitiren ekip adına 1/${totalRunners} kaçan ${durationMin} dakikada sağ çıktı.`,
+        },
+        {
+          title: 'HEROIC SOLO EXIT!',
+          summary: `Arkadaşlarını kaybetse de yılmadı: 1/${totalRunners} kaçan ${durationMin} dakikalık savaşın ardından özgürlüğe ulaştı.`,
+        },
+      ];
+    } else {
+      variants = [
+        {
+          title: 'BITTERSWEET ESCAPE!',
+          summary: `Zorlu mücadelede ${batteriesPlaced}/${totBat} batarya tamamlandı; ${downs} düşürme ve ${revives} kurtarma sonrası ${escapedCount}/${totalRunners} kaçan ${durationMin} dakikada kurtuldu.`,
+        },
+        {
+          title: 'COSTLY FREEDOM!',
+          summary: `Ağır bedelli zafer: ${durationMin} dakikalık kovalamacada ${revives} kurtarma yapan ekipten ${escapedCount}/${totalRunners} kaçan özgürlüğe ulaştı.`,
+        },
+        {
+          title: 'SURVIVORS EMERGE!',
+          summary: `Kıran kırana geçen ${durationMin} dakikada ${batteriesPlaced}/${totBat} batarya doldu ve ${escapedCount}/${totalRunners} kaçan Avcının elinden kurtuldu.`,
+        },
+        {
+          title: 'BLOODY VICTORY!',
+          summary: `Dişe diş geçen ${durationMin} dakikalık çatışmada ${downs} düşürmeye rağmen ${escapedCount}/${totalRunners} kaçan çıkışa ulaştı.`,
+        },
+      ];
     }
-    if (escapedCount === 1) {
-      return {
-        title: 'LONE SURVIVOR!',
-        summary: `İki arkadaşı düşen son kaçan, ritüeli tamamlayarak ${durationMin} dakikalık gerilimin ardından kapıdan tek başına kurtuldu.`,
-      };
-    }
-    return {
-      title: 'BITTERSWEET ESCAPE!',
-      summary: `Ağır kayıplarla gelen zafer: ${downs} düşürme ve amansız kovalamacanın ardından ${escapedCount} kaçan ${durationMin} dakikada firar etti.`,
-    };
   }
+
+  const pick = variants[Math.abs(variantSeed) % variants.length];
+  return {
+    title: pick.title,
+    summary: pick.summary,
+    engine: 'Yerel Hibrit · Çevrimdışı',
+  };
 }
 
 // Oturumları maçlara kümele
@@ -251,7 +379,9 @@ function clusterSessionsIntoMatches(sessions: RawSession[]): MatchSummary[] {
       escapedCount,
       3,
       batteriesPlaced,
-      downedCount
+      downedCount,
+      revivesCount,
+      i
     );
 
     matches.push({
@@ -270,6 +400,8 @@ function clusterSessionsIntoMatches(sessions: RawSession[]): MatchSummary[] {
       dateIso: c.dt.toISOString(),
       nlpTitle: nlp.title,
       nlpSummary: nlp.summary,
+      nlpEngine: nlp.engine,
+      nlpVerified: true,
       playerRoles: roles,
     });
   }
@@ -450,4 +582,171 @@ export async function syncIncrementalTelemetry(): Promise<SyncResult> {
     newMatchesCount: uniqueNewMatches.length,
     message: `${uniqueNewMatches.length} yeni maç Google Drive'dan çekildi (${deltaSessions.length} oturum).`,
   };
+}
+
+// -------------------------------------------------------------
+// COPILOT HİBRİT NLP (BiGRU Seq2Seq + Sadakat Denetçisi) KÖPRÜSÜ
+// -------------------------------------------------------------
+
+interface CopilotNlpItemResponse {
+  id?: string;
+  title?: string;
+  summary?: string;
+  engine?: string;
+  is_faithful?: boolean;
+}
+
+export async function summarizeSingleMatchWithCopilot(
+  match: MatchSummary,
+  copilotBaseUrl: string,
+  regenerate = false
+): Promise<MatchSummary> {
+  const cleanBase = copilotBaseUrl.replace(/\/+$/, '');
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const resp = await fetch(`${cleanBase}/api/nlp/summarize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: match.id,
+        result: match.result,
+        durationSeconds: match.durationSeconds,
+        escapedCount: match.escapedCount,
+        totalRunners: match.totalRunners,
+        batteriesPlaced: match.batteriesPlaced,
+        totalBatteries: match.totalBatteries,
+        downedCount: match.downedCount,
+        revivesCount: match.revivesCount,
+        highDiversity: true,
+        regenerate,
+      }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+
+    if (resp.ok) {
+      const data = (await resp.json()) as CopilotNlpItemResponse;
+      if (data.title && data.summary) {
+        const updated: MatchSummary = {
+          ...match,
+          nlpTitle: data.title,
+          nlpSummary: data.summary,
+          nlpEngine: data.engine || 'BiGRU Seq2Seq · Doğrulandı',
+          nlpVerified: data.is_faithful !== false,
+        };
+        if (memoryCache.stats) {
+          memoryCache.stats = {
+            ...memoryCache.stats,
+            recentMatches: memoryCache.stats.recentMatches.map((m) =>
+              m.id === updated.id ? updated : m
+            ),
+          };
+        }
+        return updated;
+      }
+    }
+  } catch {
+    // Copilot sunucusu kapalıysa çevrimdışı yüksek çeşitlilikli yerel özet korunur
+  }
+
+  if (regenerate) {
+    const nextSeed = Math.floor(Math.random() * 1000);
+    const local = generateNLPStory(
+      match.result,
+      match.durationSeconds,
+      match.escapedCount,
+      match.totalRunners,
+      match.batteriesPlaced,
+      match.downedCount,
+      match.revivesCount,
+      nextSeed
+    );
+    const updated: MatchSummary = {
+      ...match,
+      nlpTitle: local.title,
+      nlpSummary: local.summary,
+      nlpEngine: local.engine,
+      nlpVerified: true,
+    };
+    if (memoryCache.stats) {
+      memoryCache.stats = {
+        ...memoryCache.stats,
+        recentMatches: memoryCache.stats.recentMatches.map((m) =>
+          m.id === updated.id ? updated : m
+        ),
+      };
+    }
+    return updated;
+  }
+
+  return match;
+}
+
+export async function enrichStatsWithCopilotNLP(
+  stats: GameTelemetryStats,
+  copilotBaseUrl: string,
+  maxMatches = 30
+): Promise<GameTelemetryStats | null> {
+  if (!stats.recentMatches.length) return null;
+  const cleanBase = copilotBaseUrl.replace(/\/+$/, '');
+  const slice = stats.recentMatches.slice(0, maxMatches);
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    const resp = await fetch(`${cleanBase}/api/nlp/summarize_batch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        highDiversity: true,
+        matches: slice.map((m) => ({
+          id: m.id,
+          result: m.result,
+          durationSeconds: m.durationSeconds,
+          escapedCount: m.escapedCount,
+          totalRunners: m.totalRunners,
+          batteriesPlaced: m.batteriesPlaced,
+          totalBatteries: m.totalBatteries,
+          downedCount: m.downedCount,
+          revivesCount: m.revivesCount,
+        })),
+      }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+
+    if (!resp.ok) return null;
+    const json = (await resp.json()) as { results?: CopilotNlpItemResponse[] };
+    if (!Array.isArray(json.results) || json.results.length === 0) return null;
+
+    const byId = new Map<string, CopilotNlpItemResponse>();
+    for (const item of json.results) {
+      if (item.id && item.title && item.summary) {
+        byId.set(item.id, item);
+      }
+    }
+    if (byId.size === 0) return null;
+
+    const enrichedMatches = stats.recentMatches.map((m) => {
+      const hit = byId.get(m.id);
+      if (!hit) return m;
+      return {
+        ...m,
+        nlpTitle: hit.title!,
+        nlpSummary: hit.summary!,
+        nlpEngine: hit.engine || 'BiGRU Seq2Seq · Doğrulandı',
+        nlpVerified: hit.is_faithful !== false,
+      };
+    });
+
+    const updatedStats: GameTelemetryStats = {
+      ...stats,
+      recentMatches: enrichedMatches,
+    };
+    memoryCache.stats = updatedStats;
+    return updatedStats;
+  } catch {
+    return null;
+  }
 }

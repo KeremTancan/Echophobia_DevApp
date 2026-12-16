@@ -13,7 +13,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../../constants/theme';
-import { fetchLiveGameTelemetry, MatchSummary } from '../../services/telemetryService';
+import {
+  fetchLiveGameTelemetry,
+  summarizeSingleMatchWithCopilot,
+  MatchSummary,
+} from '../../services/telemetryService';
+import { getCopilotServerUrl } from '../../services/copilotService';
 import { useGame } from '../../context/GameContext';
 import { useDevTasks } from '../../hooks/useDevTasks';
 import AnalyticsChartCard from '../../components/AnalyticsCharts';
@@ -26,6 +31,7 @@ export default function MatchDetailScreen() {
 
   const [match, setMatch] = useState<MatchSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [regeneratingNlp, setRegeneratingNlp] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -34,6 +40,16 @@ export default function MatchDetailScreen() {
         if (!mounted) return;
         const found = stats.recentMatches.find((m) => m.id === id) || null;
         setMatch(found);
+
+        // Eğer özet henüz yerel yedekse arka planda Copilot BiGRU Seq2Seq'ten canlı üret
+        if (found && (!found.nlpEngine || found.nlpEngine.includes('Çevrimdışı'))) {
+          getCopilotServerUrl()
+            .then((url) => summarizeSingleMatchWithCopilot(found, url, false))
+            .then((liveMatch) => {
+              if (mounted) setMatch(liveMatch);
+            })
+            .catch(() => {});
+        }
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -42,6 +58,18 @@ export default function MatchDetailScreen() {
       mounted = false;
     };
   }, [id]);
+
+  const handleRegenerateNlp = async () => {
+    if (!match || regeneratingNlp) return;
+    setRegeneratingNlp(true);
+    try {
+      const url = await getCopilotServerUrl();
+      const updated = await summarizeSingleMatchWithCopilot(match, url, true);
+      setMatch(updated);
+    } finally {
+      setRegeneratingNlp(false);
+    }
+  };
 
   const matchChartSpec = useMemo(() => {
     if (!match) return null;
@@ -137,7 +165,27 @@ export default function MatchDetailScreen() {
       >
         {/* NLP Özet Kartı */}
         <View style={styles.card}>
-          <Text style={styles.nlpLabel}>NLP MAÇ ÖZETİ</Text>
+          <View style={styles.nlpHeaderRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.nlpLabel}>NLP MAÇ ÖZETİ</Text>
+              {match.nlpEngine && (
+                <Text style={styles.nlpEngineBadge}>{match.nlpEngine}</Text>
+              )}
+            </View>
+            <TouchableOpacity
+              style={styles.nlpRefreshBtn}
+              activeOpacity={0.75}
+              disabled={regeneratingNlp}
+              onPress={handleRegenerateNlp}
+            >
+              {regeneratingNlp ? (
+                <ActivityIndicator size="small" color={COLORS.accent} style={{ transform: [{ scale: 0.7 }] }} />
+              ) : (
+                <Ionicons name="sparkles-outline" size={14} color={COLORS.accent} />
+              )}
+              <Text style={styles.nlpRefreshText}>Yeni Üret</Text>
+            </TouchableOpacity>
+          </View>
           <Text style={styles.nlpTitle}>{match.nlpTitle}</Text>
           <Text style={styles.nlpBody}>{match.nlpSummary}</Text>
         </View>
@@ -266,12 +314,38 @@ const styles = StyleSheet.create({
     borderColor: COLORS.borderSubtle,
     marginBottom: 12,
   },
+  nlpHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 8,
+  },
   nlpLabel: {
     color: COLORS.accent,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.7,
-    marginBottom: 4,
+    marginBottom: 2,
+  },
+  nlpEngineBadge: {
+    color: COLORS.textMuted,
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  nlpRefreshBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: COLORS.accentSoft,
+  },
+  nlpRefreshText: {
+    color: COLORS.accent,
+    fontSize: 10.5,
+    fontWeight: '700',
   },
   nlpTitle: {
     color: COLORS.textPrimary,

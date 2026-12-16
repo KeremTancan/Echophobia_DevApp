@@ -64,6 +64,11 @@ export default function TelemetryScreen() {
           <Text style={styles.inlineStatText}>
             {m.mapName} • {m.batteriesPlaced}/{m.totalBatteries} Batarya • {m.downedCount} Düşürme • {m.revivesCount} Kurtarma
           </Text>
+          {m.nlpEngine && (
+            <Text style={[styles.inlineStatText, { color: m.nlpEngine.includes('Seq2Seq') ? COLORS.accent : COLORS.textMuted, marginTop: 3 }]}>
+              {m.nlpEngine}
+            </Text>
+          )}
         </View>
       </TouchableOpacity>
     );

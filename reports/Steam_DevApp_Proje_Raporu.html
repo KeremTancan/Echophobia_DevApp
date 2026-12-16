@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<title>TÜBİTAK 2209-A Sonuç Raporu — Steam DevApp</title>
+<style>
+  @page {
+    size: A4;
+    margin: 16mm 16mm 16mm 16mm;
+  }
+  body {
+    font-family: "Segoe UI", "Calibri", "DejaVu Sans", Arial, sans-serif;
+    font-size: 9.6pt;
+    line-height: 1.44;
+    color: #1a1a1a;
+    margin: 0;
+    padding: 0;
+  }
+  .cover-box {
+    border: 2px solid #1f4e79;
+    border-radius: 6px;
+    padding: 16px 20px;
+    background: #f8fafc;
+    margin-bottom: 12px;
+  }
+  .cover-top {
+    text-align: center;
+    border-bottom: 2px solid #1f4e79;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+  }
+  .cover-org {
+    font-size: 10.2pt;
+    font-weight: 700;
+    color: #1f4e79;
+    letter-spacing: 0.3px;
+    margin-bottom: 3px;
+  }
+  .cover-sub {
+    font-size: 9.4pt;
+    color: #444;
+    margin-bottom: 8px;
+  }
+  .cover-title {
+    font-size: 14.5pt;
+    font-weight: 800;
+    color: #0f2c47;
+    line-height: 1.28;
+    margin: 6px 0;
+  }
+  .meta-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 6px;
+    font-size: 9.2pt;
+  }
+  .meta-table td {
+    padding: 4.5px 8px;
+    border: 1px solid #cbd5e1;
+  }
+  .meta-table td.label {
+    width: 32%;
+    font-weight: 700;
+    background: #eaf1f8;
+    color: #0f2c47;
+  }
+  h1 {
+    font-size: 13.1pt;
+    color: #0f2c47;
+    border-bottom: 2px solid #1f4e79;
+    padding-bottom: 4px;
+    margin-top: 18px;
+    margin-bottom: 9px;
+    page-break-after: avoid;
+  }
+  h2 {
+    font-size: 10.9pt;
+    color: #1f4e79;
+    margin-top: 13px;
+    margin-bottom: 6px;
+    page-break-after: avoid;
+  }
+  p {
+    text-align: justify;
+    margin: 0 0 8px 0;
+  }
+  ul, ol {
+    margin: 4px 0 10px 0;
+    padding-left: 20px;
+  }
+  li {
+    margin-bottom: 4.5px;
+    text-align: justify;
+  }
+  table.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 9px 0 13px 0;
+    font-size: 8.75pt;
+    page-break-inside: auto;
+  }
+  table.data-table thead {
+    display: table-header-group;
+  }
+  table.data-table tr {
+    page-break-inside: avoid;
+  }
+  table.data-table th {
+    background: #1f4e79;
+    color: #ffffff;
+    font-weight: 700;
+    padding: 6px 7px;
+    border: 1px solid #1f4e79;
+    text-align: left;
+  }
+  table.data-table td {
+    padding: 5.5px 7px;
+    border: 1px solid #cbd5e1;
+    vertical-align: top;
+  }
+  table.data-table tbody tr:nth-child(even) {
+    background: #f8fafc;
+  }
+  .center { text-align: center !important; }
+  .muted { color: #64748b; font-size: 8.2pt; }
+  code {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 8.3pt;
+    background: #f1f5f9;
+    padding: 1px 4px;
+    border-radius: 3px;
+    color: #0f2c47;
+  }
+  .callout {
+    border-left: 4px solid #1f4e79;
+    background: #f1f5f9;
+    padding: 8px 12px;
+    margin: 10px 0;
+    font-size: 9.2pt;
+    page-break-inside: avoid;
+  }
+  .figure {
+    text-align: center;
+    margin: 11px 0 14px 0;
+    page-break-inside: avoid;
+    border: 1px solid #e2e8f0;
+    border-radius: 5px;
+    padding: 8px 10px;
+    background: #ffffff;
+  }
+  .figure-caption {
+    font-size: 8.7pt;
+    color: #334155;
+    margin-top: 6px;
+    text-align: justify;
+  }
+  .abstract-box {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    padding: 11px 14px;
+    border-radius: 4px;
+    margin-bottom: 10px;
+    page-break-inside: avoid;
+  }
+  .badge {
+    display: inline-block;
+    padding: 1.5px 7px;
+    border-radius: 10px;
+    font-size: 7.6pt;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .badge.ok { background: #dcfce7; color: #166534; }
+  .badge.warn { background: #fef3c7; color: #92400e; }
+  .badge.err { background: #fee2e2; color: #991b1b; }
+  .palette-wrap {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 8px 0 4px 0;
+    page-break-inside: avoid;
+  }
+  .brand-preview {
+    width: 106px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+  .brand-preview img {
+    width: 86px;
+    height: 86px;
+    border-radius: 18px;
+    border: 1px solid #cbd5e1;
+  }
+  .swatch-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    flex: 1;
+  }
+  .swatch {
+    width: 112px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    overflow: hidden;
+    font-size: 8pt;
+    background: #fff;
+  }
+  .swatch-color {
+    height: 24px;
+  }
+  .swatch-info {
+    padding: 3px 5px;
+  }
+  .ref-list {
+    font-size: 9pt;
+    line-height: 1.45;
+  }
+  .ref-list li {
+    margin-bottom: 5px;
+  }
+</style>
+</head>
+<body>
+
+<!-- KAPAK VE PROJE KÜNYESİ -->
+<div class="cover-box">
+  <div class="cover-top">
+    <div class="cover-org">TÜBİTAK 2209-A ÜNİVERSİTE ÖĞRENCİLERİ ARAŞTIRMA PROJELERİ DESTEKLEME PROGRAMI FORMATI</div>
+    <div class="cover-sub">MOBİL UYGULAMA GELİŞTİRME DERSİ DÖNEM SONU PROJE SONUÇ RAPORU</div>
+    <div class="cover-title">STEAM DEVAPP: BAĞIMSIZ OYUN GELİŞTİRİCİLERİ İÇİN STEAMWORKS ANALİTİĞİ, TELEMETRİ VE AI COPILOT MOBİL UYGULAMASI</div>
+  </div>
+  <table class="meta-table">
+    <tr><td class="label">Proje Yürütücüsü / Öğrenci</td><td>Kerem Tancan (Öğrenci No: 222923103)</td></tr>
+    <tr><td class="label">Ders ve Akademik Birim</td><td>Mobil Uygulama Geliştirme (4. Sınıf Lisans) · Afyon Kocatepe Üniversitesi, Bilgisayar Mühendisliği Bölümü</td></tr>
+    <tr><td class="label">Ders Sorumlusu / Danışman</td><td>[Ders Sorumlusu Adı]</td></tr>
+    <tr><td class="label">Platform ve Kullanılan Çatı</td><td>Android, iOS, Web (React Native 0.88.2 / Expo SDK 58 / TypeScript 6.0)</td></tr>
+    <tr><td class="label">GitHub Proje Deposu</td><td><a href="https://github.com/KeremTancan/Echophobia_DevApp">https://github.com/KeremTancan/Echophobia_DevApp</a></td></tr>
+    <tr><td class="label">Rapor Tarihi</td><td>Aralık 2026</td></tr>
+  </table>
+</div>
+
+<!-- ÖZET -->
+<div class="abstract-box">
+  <h2 style="margin-top:0;">ÖZET</h2>
+  <p>
+    Steam üzerinde oyun geliştiren küçük ekipler için gün içinde istek listesi (wishlist) artışlarını, demo veya playtest indirmelerini, anlık oyuncu sayılarını ve ülke dağılımlarını telefondan takip etmek pek pratik değildir. Steam'in kendi mobil uygulaması geliştirici metriklerini göstermemekte, Steamworks web paneli ise küçük ekranda oldukça zor kullanılmaktadır. Bunun yanında oyun içi maç telemetrisi ve geliştirme görevleri de çoğunlukla farklı ortamlarda dağınık kalır. Bu projede, kendi geliştirdiğimiz oyunun takibi sırasında karşılaştığımız bu ihtiyacı çözmek için React Native (Expo SDK 58) ve TypeScript ile <b>Steam DevApp</b> uygulaması hazırlanmıştır.
+  </p>
+  <p>
+    Uygulamaya giriş, doğrudan gizli moddaki bir <code>WebView</code> içinde açılan resmi Steam OpenID 2.0 ve Steam Guard akışıyla yapılır; dönen imzalar Valve sunucusundan <code>check_authentication</code> isteğiyle teyit edilir. Her geliştirici kendi Steamworks Partner Finansal API anahtarını girer ve eklemek istediği her <code>AppID</code> üç kademeli bir sahiplik kontrolünden geçer; böylece başka bir stüdyonun oyunu listeye eklenemez. Arayüz, oyunun türüne göre (Çıkış Öncesi, Demo, Playtest, Tam Sürüm) ilgili tabloları gösterir ve kapanmış günleri <code>AsyncStorage</code> içinde saklayarak her yenilemede tüm geçmişi baştan indirme sorununu önler. Ayrıca telemetri maç listesi, maç detay ekranı, <code>FlatList</code> tabanlı görev takibi (CRUD), grafik ekranı ve yerel ağda çalışan Python AI Copilot sohbet bağlantısı uygulamaya eklenmiştir. Projenin tüm kaynak kodu <a href="https://github.com/KeremTancan/Echophobia_DevApp">github.com/KeremTancan/Echophobia_DevApp</a> deposunda yer almakta olup 25 TypeScript dosyasından (11.818 satır) oluşmaktadır; tip ve lint kontrollerinden hatasız geçmiş ve EAS Build ile Android APK olarak gerçek cihazda denenmiştir.
+  </p>
+  <p style="margin-bottom:0;"><b>Anahtar Sözcükler:</b> Mobil Uygulama Geliştirme, React Native, Expo, TypeScript, Steamworks API, Steam OpenID 2.0, Oyun Telemetrisi, CRUD.</p>
+</div>
+
+<!-- ABSTRACT -->
+<div class="abstract-box">
+  <h2 style="margin-top:0;">ABSTRACT</h2>
+  <p>
+    For small indie teams publishing on Steam, checking daily wishlist activity, demo or playtest activations, concurrent players, and regional interest on a phone is inconvenient. Steam's official mobile app does not expose developer metrics, and the Steamworks web portal is hard to navigate on small screens. Meanwhile, gameplay telemetry logs and development task lists usually live in separate tools. To address this gap encountered while building our own game, we developed <b>Steam DevApp</b> using React Native (Expo SDK 58) and TypeScript.
+  </p>
+  <p>
+    Sign-in uses official Steam OpenID 2.0 with Steam Guard inside an incognito WebView, and returned signatures are verified directly against Valve's <code>check_authentication</code> endpoint. Developers link their own Steamworks Partner Financial API key, and every added <code>AppID</code> goes through a three-step ownership check so third-party games cannot be tracked. The interface adjusts its metric tables to the app type (Unreleased, Demo, Playtest, Released) and caches finalized dates in <code>AsyncStorage</code> to avoid re-fetching full history on every refresh. The app also includes a telemetry match browser with detail views, persistent CRUD task tracking, a chart overview, and a local Wi-Fi AI Copilot chat client. Source code is hosted at <a href="https://github.com/KeremTancan/Echophobia_DevApp">github.com/KeremTancan/Echophobia_DevApp</a> (25 TypeScript files, 11,818 lines), passes strict TypeScript and ESLint checks with zero errors, and was tested on a physical Android device via an EAS preview APK.
+  </p>
+  <p style="margin-bottom:0;"><b>Keywords:</b> Mobile Application Development, React Native, Expo, TypeScript, Steamworks API, Steam OpenID 2.0, Game Telemetry, CRUD.</p>
+</div>
+
+<!-- BÖLÜM 1 -->
+<h1>1. GİRİŞ: PROBLEM TANIMI, AMAÇ VE KAPSAM</h1>
+
+<h2>1.1. Problem Tanımı ve Ortaya Çıkış Süreci</h2>
+<p>
+  Bağımsız bir oyun geliştirirken özellikle demo veya playtest süreçlerinde bilgisayardan uzak olunan zamanlarda da oyunun nasıl gittiğini görmek gerekir. Gün içinde kaç kişinin oyunu istek listesine eklediği, o anda kaç oyuncunun çevrimiçi olduğu ya da hangi ülkelerden daha fazla ilgi geldiği sık kontrol edilen bilgilerdir. Steam'in resmi mobil uygulaması yalnızca oyuncu hesabına yönelik olduğu için bu verileri sunmaz. Telefon tarayıcısından Steamworks'e girildiğinde ise geniş masaüstü tablolarını yakınlaştırıp okumak oldukça zahmetlidir.
+</p>
+<p>
+  Buna ek olarak, geliştirdiğimiz <i>Echophobia</i> projesinde maç sonu telemetri kayıtları bulut klasöründe JSON dosyaları halinde toplanmakta, tespit edilen hatalar ve denge notları ise ayrı yerlerde tutulmaktadır. Bir test maçında fark edilen denge sorununu aynı anda görev listesine işleyememek iş akışını bölmektedir. Steam DevApp, Steamworks geliştirici istatistikleri ile oyun içi telemetri ve görev takibini tek bir mobil uygulamada bir araya getirmek için geliştirildi.
+</p>
+
+<h2>1.2. Projenin Amacı ve Kapsamı</h2>
+<p>
+  Çalışmada yalnızca kendi oyunumuzun ID'lerinin sabit yazıldığı tek kullanımlık bir uygulama yerine, başka geliştiricilerin de kendi Steam hesabı ve Partner API anahtarıyla kullanabileceği bir yapı hedeflendi. Geliştirme öncesinde kapsama alınan ve dışarıda bırakılan noktalar aşağıda özetlenmiştir.
+</p>
+<p>
+  Uygulama kapsamında gerçek Steam OpenID 2.0 girişi, Partner API anahtarı doğrulama, yabancı AppID girişini önleyen 3 kademeli sahiplik denetimi, oyun türüne göre değişen canlı Steamworks tabloları, tek hareketle tüm ekranları güncelleyen yenileme mekanizması, bulut telemetri maç listesi ve detay sayfası, kalıcı görev/hata takibi (CRUD), grafik ekranı ve yerel ağda çalışan Python AI Copilot sohbet istemcisi yer almaktadır. Steamworks üzerinden mağaza sayfası düzenleme, indirim oluşturma veya sürüm yayınlama gibi yazma işlemleri Valve politikaları gereği yalnızca web panelinden yapılabildiği için kapsam dışında bırakılmış; benzer şekilde uzak bir veritabanı sunucusu kurmak yerine cihaz içi yerel depolama tercih edilmiştir.
+</p>
+
+<h2>1.3. Benzer Araçlarla Karşılaştırma</h2>
+<p>
+  Geliştiricilerin mobil cihazlarda kullanabildiği mevcut seçeneklerin hangi alanlarda eksik kaldığı Tablo 1'de karşılaştırılmıştır.
+</p>
+
+<table class="data-table">
+  <thead>
+    <tr>
+      <th style="width:22%;">Platform / Araç</th>
+      <th class="center" style="width:14%;">Mobil Kullanım</th>
+      <th class="center" style="width:18%;">Gizli Partner Verisi</th>
+      <th class="center" style="width:18%;">Maç Telemetrisi</th>
+      <th class="center" style="width:14%;">Görev CRUD</th>
+      <th class="center" style="width:14%;">AI Sohbet</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>Steamworks Web Panel</b></td>
+      <td class="center"><span class="badge err">Zayıf</span></td>
+      <td class="center"><span class="badge ok">Var</span></td>
+      <td class="center"><span class="badge err">Yok</span></td>
+      <td class="center"><span class="badge err">Yok</span></td>
+      <td class="center"><span class="badge err">Yok</span></td>
+    </tr>
+    <tr>
+      <td><b>Steam Mobile App</b></td>
+      <td class="center"><span class="badge ok">İyi</span></td>
+      <td class="center"><span class="badge err">Yok</span></td>
+      <td class="center"><span class="badge err">Yok</span></td>
+      <td class="center"><span class="badge err">Yok</span></td>
+      <td class="center"><span class="badge err">Yok</span></td>
+    </tr>
+    <tr>
+      <td><b>SteamDB vb. Siteler</b></td>
+      <td class="center"><span class="badge warn">Kısmi</span></td>
+      <td class="center"><span class="badge err">Yok (Açık Veri)</span></td>
+      <td class="center"><span class="badge err">Yok</span></td>
+      <td class="center"><span class="badge err">Yok</span></td>
+      <td class="center"><span class="badge err">Yok</span></td>
+    </tr>
+    <tr>
+      <td><b>Steam DevApp (Bu Proje)</b></td>
+      <td class="center"><span class="badge ok">Yerel Mobil</span></td>
+      <td class="center"><span class="badge ok">Canlı API</span></td>
+      <td class="center"><span class="badge ok">Var (Artımlı)</span></td>
+      <td class="center"><span class="badge ok">Var</span></td>
+      <td class="center"><span class="badge ok">Canlı + Yedek</span></td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- BÖLÜM 2 -->
+<h1>2. GEREÇ VE YÖNTEM</h1>
+
+<h2>2.1. Teknoloji Seçimi ve Proje Deposu</h2>
+<p>
+  Tek kod tabanıyla Android ve iOS tarafında çalışabilmesi, TypeScript desteği ve EAS üzerinden bulutta APK derlenebilmesi nedeniyle Expo SDK 58 ve React Native 0.88.2 tercih edildi. Paket sürümleri geliştirme boyunca <code>expo install --check</code> ile güncel tutuldu, kod kontrolü için TypeScript 6.0 ve ESLint 9 kullanıldı. Projenin tamamı GitHub üzerinden açık olarak paylaşılmıştır: <a href="https://github.com/KeremTancan/Echophobia_DevApp">https://github.com/KeremTancan/Echophobia_DevApp</a> (uygulama kaynakları <code>DevApp/</code> dizinindedir).
+</p>
+
+<table class="data-table">
+  <thead>
+    <tr>
+      <th style="width:23%;">Bölüm</th>
+      <th style="width:32%;">Kullanılan Paket / Araç</th>
+      <th style="width:45%;">Kullanım Amacı</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>Çatı</b></td>
+      <td><code>react-native 0.88.2</code>, <code>expo ~58.1.2</code>, <code>react 19.3.0</code></td>
+      <td>Mobil arayüz bileşenleri, React Compiler desteği ve EAS derleme süreci.</td>
+    </tr>
+    <tr>
+      <td><b>Tip ve Kod Kontrolü</b></td>
+      <td><code>typescript ~6.0.3</code>, <code>eslint ^9.0.0</code>, <code>eslint-config-expo</code></td>
+      <td>Veri modellerinin (<code>src/types/models.ts</code>) doğrulanması ve hata/uyarı denetimi.</td>
+    </tr>
+    <tr>
+      <td><b>Sayfa Geçişleri</b></td>
+      <td><code>expo-router ~58.0.35</code>, <code>react-native-screens</code></td>
+      <td>Klasör yapısına bağlı <code>Stack</code>, 5'li <code>Tabs</code> ve parametreli <code>/match/[id]</code> rotası.</td>
+    </tr>
+    <tr>
+      <td><b>Animasyon</b></td>
+      <td><code>react-native-reanimated 4.7.1</code>, <code>react-native-gesture-handler</code></td>
+      <td>Yay efektli kavisli alt sekme çubuğu (<code>AnimatedTabBar</code>) ve ekran geçişleri.</td>
+    </tr>
+    <tr>
+      <td><b>Giriş Ekranı</b></td>
+      <td><code>react-native-webview 14.0.1</code></td>
+      <td>Resmi Steam OpenID 2.0 ve Steam Guard sayfasının gizli oturumda açılması.</td>
+    </tr>
+    <tr>
+      <td><b>Depolama ve Arayüz</b></td>
+      <td><code>@react-native-async-storage/async-storage 2.2.0</code>, <code>@expo/vector-icons</code>, <code>react-native-safe-area-context</code></td>
+      <td>Oturum, oyun listesi, görev kayıtları ve API önbelleğinin telefonda tutulması; çentik uyumu.</td>
+    </tr>
+    <tr>
+      <td><b>Android Manifest Eklentisi</b></td>
+      <td><code>plugins/withCleartextTraffic.js</code></td>
+      <td>Android 9+ cihazlarda yerel Wi-Fi üzerindeki Python AI Copilot sunucusuna HTTP bağlantısına izin verilmesi.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>2.2. Klasör Düzeni ve Mimari Yapı</h2>
+<p>
+  Ekran dosyalarının gereksiz yere uzamaması için API çağrıları, durum yönetimi ve arayüz bileşenleri ayrı klasörlere bölündü. Ekranlar (<code>src/app/</code>) dış servislere doğrudan istek atmak yerine <code>src/services/</code> altındaki modülleri ve <code>AuthContext</code> / <code>GameContext</code> yapılarını kullanır. Görev listesinin ekleme, silme ve güncelleme mantığı ise <code>useDevTasks.ts</code> kancasında toplandı. Uygulamanın katman ilişkileri Şekil 1'de, kod tabanındaki dosya ve satır dağılımı Şekil 2'de görülmektedir.
+</p>
+
+<div class="figure">
+  
+<svg viewBox="0 0 760 272" width="100%" xmlns="http://www.w3.org/2000/svg" style="font-family:'Segoe UI',Arial,sans-serif;">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1f4e79"/>
+    </marker>
+    <marker id="arr-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <rect x="8" y="10" width="210" height="252" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="113" y="29" text-anchor="middle" font-size="10.2" font-weight="700" fill="#0f2c47">EKRANLAR (Expo Router)</text>
+
+  <rect x="248" y="10" width="232" height="252" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="364" y="29" text-anchor="middle" font-size="10.2" font-weight="700" fill="#0f2c47">STATE VE SERVİS KATMANI</text>
+
+  <rect x="510" y="10" width="242" height="252" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="631" y="29" text-anchor="middle" font-size="10.2" font-weight="700" fill="#0f2c47">DIŞ API'LER VE CİHAZ BELLEĞİ</text>
+
+  <rect x="22" y="44" width="182" height="44" rx="5" fill="#eaf1f8" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="113" y="63" text-anchor="middle" font-size="9.8" font-weight="700" fill="#0f2c47">Giriş Ekranı (/login)</text>
+  <text x="113" y="77" text-anchor="middle" font-size="8.4" fill="#334155">WebView + Steam Guard</text>
+
+  <rect x="22" y="99" width="182" height="54" rx="5" fill="#eaf1f8" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="113" y="117" text-anchor="middle" font-size="9.8" font-weight="700" fill="#0f2c47">5 Sekmeli Ana Arayüz</text>
+  <text x="113" y="131" text-anchor="middle" font-size="8.3" fill="#334155">Genel · Steam · Telemetri</text>
+  <text x="113" y="144" text-anchor="middle" font-size="8.3" fill="#334155">Copilot · Araçlar</text>
+
+  <rect x="22" y="164" width="182" height="42" rx="5" fill="#eaf1f8" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="113" y="182" text-anchor="middle" font-size="9.8" font-weight="700" fill="#0f2c47">Alt Ekranlar (Stack)</text>
+  <text x="113" y="196" text-anchor="middle" font-size="8.3" fill="#334155">/tasks · /analytics · /match/[id]</text>
+
+  <rect x="22" y="216" width="182" height="34" rx="5" fill="#ffffff" stroke="#94a3b8" stroke-width="1"/>
+  <text x="113" y="237" text-anchor="middle" font-size="8.6" fill="#334155">HeaderBar · TabBar · Grafikler</text>
+
+  <rect x="262" y="44" width="204" height="44" rx="5" fill="#1f4e79"/>
+  <text x="364" y="63" text-anchor="middle" font-size="9.8" font-weight="700" fill="#ffffff">AuthContext + steamAuthService</text>
+  <text x="364" y="77" text-anchor="middle" font-size="8.3" fill="#dbeafe">OpenID 2.0 İmza Kontrolü</text>
+
+  <rect x="262" y="99" width="204" height="50" rx="5" fill="#1f4e79"/>
+  <text x="364" y="118" text-anchor="middle" font-size="9.8" font-weight="700" fill="#ffffff">GameContext + steamService</text>
+  <text x="364" y="131" text-anchor="middle" font-size="8.3" fill="#dbeafe">Partner Sahiplik Kontrolü</text>
+  <text x="364" y="143" text-anchor="middle" font-size="8.3" fill="#dbeafe">Günlük Artımlı Önbellek</text>
+
+  <rect x="262" y="160" width="204" height="42" rx="5" fill="#2c6496"/>
+  <text x="364" y="178" text-anchor="middle" font-size="9.8" font-weight="700" fill="#ffffff">telemetryService &amp; copilotService</text>
+  <text x="364" y="192" text-anchor="middle" font-size="8.3" fill="#e2e8f0">Maç Logları ve Sohbet İstekleri</text>
+
+  <rect x="262" y="212" width="204" height="38" rx="5" fill="#ffffff" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="364" y="229" text-anchor="middle" font-size="9.4" font-weight="700" fill="#0f2c47">useDevTasks (Custom Hook)</text>
+  <text x="364" y="242" text-anchor="middle" font-size="8.3" fill="#475569">Görev ve Hata Kayıtları (CRUD)</text>
+
+  <rect x="524" y="44" width="214" height="44" rx="5" fill="#fff7ed" stroke="#c55a11" stroke-width="1.2"/>
+  <text x="631" y="63" text-anchor="middle" font-size="9.6" font-weight="700" fill="#9a3412">Steam Community OpenID</text>
+  <text x="631" y="77" text-anchor="middle" font-size="8.2" fill="#7c2d12">steamcommunity.com/openid/login</text>
+
+  <rect x="524" y="98" width="214" height="46" rx="5" fill="#ecfdf5" stroke="#166534" stroke-width="1.2"/>
+  <text x="631" y="117" text-anchor="middle" font-size="9.6" font-weight="700" fill="#14532d">Valve Partner &amp; Store API</text>
+  <text x="631" y="131" text-anchor="middle" font-size="8.1" fill="#166534">IPartnerFinancialsService · Store</text>
+
+  <rect x="524" y="154" width="214" height="44" rx="5" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.2"/>
+  <text x="631" y="172" text-anchor="middle" font-size="9.6" font-weight="700" fill="#1e3a8a">Telemetri &amp; Python Copilot</text>
+  <text x="631" y="186" text-anchor="middle" font-size="8.1" fill="#1e40af">JSON Maç Kayıtları · Yerel API</text>
+
+  <rect x="524" y="208" width="214" height="42" rx="5" fill="#f1f5f9" stroke="#475569" stroke-width="1.2"/>
+  <text x="631" y="226" text-anchor="middle" font-size="9.6" font-weight="700" fill="#0f172a">AsyncStorage (Yerel)</text>
+  <text x="631" y="240" text-anchor="middle" font-size="8.1" fill="#334155">Oturum · Oyunlar · Önbellek · Görevler</text>
+
+  <line x1="204" y1="66" x2="260" y2="66" stroke="#1f4e79" stroke-width="1.4" marker-end="url(#arr)"/>
+  <line x1="204" y1="124" x2="260" y2="124" stroke="#1f4e79" stroke-width="1.4" marker-end="url(#arr)"/>
+  <line x1="204" y1="181" x2="260" y2="181" stroke="#1f4e79" stroke-width="1.4" marker-end="url(#arr)"/>
+  <line x1="204" y1="194" x2="260" y2="230" stroke="#1f4e79" stroke-width="1.2" marker-end="url(#arr)"/>
+
+  <line x1="466" y1="66" x2="522" y2="66" stroke="#1f4e79" stroke-width="1.4" marker-end="url(#arr)"/>
+  <line x1="466" y1="121" x2="522" y2="121" stroke="#1f4e79" stroke-width="1.4" marker-end="url(#arr)"/>
+  <line x1="466" y1="176" x2="522" y2="176" stroke="#1f4e79" stroke-width="1.4" marker-end="url(#arr)"/>
+  <line x1="466" y1="230" x2="522" y2="230" stroke="#64748b" stroke-width="1.4" marker-end="url(#arr-gray)"/>
+  <line x1="466" y1="140" x2="522" y2="218" stroke="#64748b" stroke-width="1.1" stroke-dasharray="3,2" marker-end="url(#arr-gray)"/>
+</svg>
+
+  <div class="figure-caption"><b>Şekil 1:</b> Steam DevApp uygulama mimarisi. Ekranlar merkezi Context ve Hook katmanı üzerinden Steam API, telemetri, yerel Copilot servisi ve AsyncStorage ile haberleşir.</div>
+</div>
+
+<div class="figure">
+  
+<svg viewBox="0 0 760 208" width="100%" xmlns="http://www.w3.org/2000/svg" style="font-family:'Segoe UI',Arial,sans-serif;">
+  <text x="380" y="20" text-anchor="middle" font-size="10.8" font-weight="700" fill="#0f2c47">DevApp/src Kod Tabanı Dağılımı (25 TypeScript Dosyası · 11.818 Satır)</text>
+  <line x1="245" y1="32" x2="245" y2="194" stroke="#94a3b8" stroke-width="1"/>
+  <text x="235" y="53" text-anchor="end" font-size="9.4" font-weight="600" fill="#1e293b">Ekranlar (src/app/)</text><rect x="245" y="40" width="360" height="19" rx="3" fill="#1f4e79"/><text x="612" y="53" font-size="8.9" font-weight="700" fill="#0f2c47">6.016 satır (12 dosya, %50.9)</text><text x="235" y="85" text-anchor="end" font-size="9.4" font-weight="600" fill="#1e293b">Servisler (src/services/)</text><rect x="245" y="72" width="180" height="19" rx="3" fill="#2b6cb0"/><text x="432" y="85" font-size="8.9" font-weight="700" fill="#0f2c47">3.008 satır (4 dosya, %25.5)</text><text x="235" y="117" text-anchor="end" font-size="9.4" font-weight="600" fill="#1e293b">Ortak Bileşenler (src/components/)</text><rect x="245" y="104" width="116" height="19" rx="3" fill="#3b82f6"/><text x="368" y="117" font-size="8.9" font-weight="700" fill="#0f2c47">1.940 satır (4 dosya, %16.4)</text><text x="235" y="149" text-anchor="end" font-size="9.4" font-weight="600" fill="#1e293b">Context ve Hook&#x27;lar</text><rect x="245" y="136" width="39" height="19" rx="3" fill="#0d9488"/><text x="291" y="149" font-size="8.9" font-weight="700" fill="#0f2c47">651 satır (3 dosya, %5.5)</text><text x="235" y="181" text-anchor="end" font-size="9.4" font-weight="600" fill="#1e293b">Tip ve Tema Dosyaları</text><rect x="245" y="168" width="12" height="19" rx="3" fill="#64748b"/><text x="264" y="181" font-size="8.9" font-weight="700" fill="#0f2c47">203 satır (2 dosya, %1.7)</text>
+</svg>
+
+  <div class="figure-caption"><b>Şekil 2:</b> <code>DevApp/src/</code> altındaki 25 TypeScript dosyasının (11.818 satır) klasörlere göre dağılımı. Kullanılmayan Expo şablon dosyaları ve eski statik JSON önbellekleri derleme öncesi silindi.</div>
+</div>
+
+<h2>2.3. Ekranlar ve Navigasyon Akışı</h2>
+<p>
+  Navigasyon <code>Expo Router</code> ile iki katmanda kuruldu. Kök dosya olan <code>src/app/_layout.tsx</code>, uygulamayı <code>SafeAreaProvider</code>, <code>AuthProvider</code> ve <code>GameProvider</code> ile sarar. Oturum kontrolü de burada yapılır: kayıtlı ve geçerli bir Steam oturumu yoksa uygulama doğrudan <code>/login</code> sayfasını açar, giriş tamamlandığında 5 sekmeli ana alana geçilir.
+</p>
+
+<table class="data-table">
+  <thead>
+    <tr>
+      <th style="width:22%;">Rota / Dosya</th>
+      <th style="width:15%;" class="center">Tip</th>
+      <th style="width:63%;">Ekran İçeriği ve Görevi</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>/login</code><br/><span class="muted">app/login.tsx</span></td>
+      <td class="center">Stack</td>
+      <td>Gizli moddaki <code>WebView</code> ile Steam OpenID 2.0 + Steam Guard girişi ve imza doğrulama.</td>
+    </tr>
+    <tr>
+      <td><code>/(tabs)/index</code><br/><span class="muted">app/(tabs)/index.tsx</span></td>
+      <td class="center">Tab 1</td>
+      <td>Genel Bakış: Seçili oyunun anlık CCU, toplam wishlist, son telemetri kazanma oranı ve hızlı geçiş kartları.</td>
+    </tr>
+    <tr>
+      <td><code>/(tabs)/steam</code><br/><span class="muted">app/(tabs)/steam.tsx</span></td>
+      <td class="center">Tab 2</td>
+      <td>Steamworks: Oyun türüne göre uyarlanan KPI kartları, özet, bölgesel ilgi ve inceleme sekmeleri.</td>
+    </tr>
+    <tr>
+      <td><code>/(tabs)/telemetry</code><br/><span class="muted">app/(tabs)/telemetry.tsx</span></td>
+      <td class="center">Tab 3</td>
+      <td>Telemetri: Rol kazanma oranları, ortalama süre istatistikleri, filtreleme ve <code>FlatList</code> maç listesi.</td>
+    </tr>
+    <tr>
+      <td><code>/(tabs)/copilot</code><br/><span class="muted">app/(tabs)/copilot.tsx</span></td>
+      <td class="center">Tab 4</td>
+      <td>AI Copilot: Sunucu durum çubuğu, sohbet akışı, cevap içi grafik/tablo kartları, XAI detay kutusu ve sunucu ayar penceresi.</td>
+    </tr>
+    <tr>
+      <td><code>/(tabs)/more</code><br/><span class="muted">app/(tabs)/more.tsx</span></td>
+      <td class="center">Tab 5</td>
+      <td>Araçlar: Steam profil kartı, Partner API anahtarı doğrulama, görev/grafik kısayolları ve çıkış.</td>
+    </tr>
+    <tr>
+      <td><code>/tasks</code><br/><span class="muted">app/tasks.tsx</span></td>
+      <td class="center">Stack</td>
+      <td>Görev ve Hata Takibi: Arama, kategori/durum filtresi, yeni kayıt ekleme, düzenleme ve silme.</td>
+    </tr>
+    <tr>
+      <td><code>/analytics</code><br/><span class="muted">app/analytics.tsx</span></td>
+      <td class="center">Stack</td>
+      <td>Grafik Merkezi: Ülkelere göre wishlist dağılımı, maç kazanma oranları ve görev öncelik grafikleri.</td>
+    </tr>
+    <tr>
+      <td><code>/match/[id]</code><br/><span class="muted">app/match/[id].tsx</span></td>
+      <td class="center">Stack (Dinamik)</td>
+      <td><code>useLocalSearchParams</code> ile seçilen maçın detaylı incelemesi ve o maça bağlı yeni denge görevi oluşturma.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>2.4. Canlı Veri Çekme ve Artımlı Önbellekleme</h2>
+<p>
+  Valve'ın <code>IPartnerFinancialsService</code> arayüzünde her yenilemede oyunun çıkışından bu yana tüm günleri baştan sorgulamak hem ekranı uzun süre bekletiyor hem de istek sınırına takılma riski oluşturuyordu. Bu nedenle <code>steamService.ts</code> içine artımlı önbellek mantığı eklendi:
+</p>
+<ol>
+  <li>İlk olarak <code>GetChangedDatesForPartner</code> servisine cihazdaki son <code>highwatermark</code> değeri gönderilir ve sadece verisi değişen tarihler alınır.</li>
+  <li>Kapanmış eski günlerin <code>GetDetailedSales</code> ve <code>GetAppWishlistReporting</code> sonuçları <code>AsyncStorage</code> içinde tutulur; sonraki yenilemelerde yalnızca değişen tarihler ile içinde bulunulan gün tekrar sorgulanır.</li>
+  <li>Aynı mantık <code>telemetryService.ts</code> tarafında da kullanıldı; daha önce işlenmiş maç JSON'ları yeniden indirilmeden yerel önbellekten okunur, sadece yeni gelen maçlar çekilip özet istatistikler güncellenir.</li>
+</ol>
+
+<!-- BÖLÜM 3 -->
+<h1>3. UYGULAMA ÖZELLİKLERİ, GÜVENLİK VE DEĞERLENDİRME</h1>
+
+<h2>3.1. Steam OpenID 2.0 Girişi ve Partner Sahiplik Kontrolü</h2>
+<p>
+  İlk prototipte kullanıcı sadece bir Steam kullanıcı adı yazıp profil bilgisi çekebiliyordu. Test ederken rastgele başka birinin kullanıcı adıyla onun profiline girilebildiği görülünce bu yöntem tamamen iptal edilip gerçek Steam OpenID 2.0 girişine geçildi.
+</p>
+<p>
+  Kullanıcı giriş yap butonuna bastığında <code>login.tsx</code> içindeki <code>WebView</code> gizli (<code>incognito</code>) modda açılır. WebView üzerinde yalnızca HTTPS bağlantılara izin verilir, yerel dosya erişimi kapatılır ve <code>isAllowedSteamAuthUrl</code> kontrolü ile resmi Valve alan adları dışındaki sayfalara gidilmesi engellenir. Kullanıcı şifresini ve Steam Guard onayını doğrudan Steam sayfasında verir; uygulama bu şifreyi görmez. Steam dönüş adresine yönlendirdiğinde <code>onShouldStartLoadWithRequest</code> URL'yi yakalar; <code>openid.op_endpoint</code>, <code>openid.return_to</code> ve kimlik alanları kontrol edildikten sonra imzalı parametreler Valve'a <code>openid.mode=check_authentication</code> isteğiyle gönderilir. Sadece Valve <code>is_valid:true</code> yanıtı döndüğünde oturum açılır.
+</p>
+<p>
+  İkinci önemli konu ise yabancı bir oyunun AppID'sinin eklenmesini engellemekti. Uygulamada başka bir oyunun AppID'si denendiğinde yalnızca herkese açık olan anlık oyuncu sayısının geldiği, gizli Steamworks verilerinin ise sıfır döndüğü görüldü. Uygulamanın amacı geliştiriciye kendi gizli verilerini göstermek olduğundan <code>verifyPartnerAppOwnership</code> fonksiyonu yazıldı. Şekil 3'te gösterildiği gibi eklenmek istenen her AppID sırasıyla üç kontrolden geçer: (1) <code>GetAppWishlistReporting</code> yanıtında geliştirici yetkisine ait özet/tarih bilgisi dönmesi, (2) eklenen uygulama Demo ise Steam Store API'deki üst oyunun (<code>fullgame.appid</code>) bağlı Partner hesabına ait olması, (3) Playtest veya paket tabanlı uygulamalarda <code>GetDetailedSales</code> içindeki <code>ownedAppIds</code> listesinde eşleşme bulunması. Bu kontrollerden geçemeyen AppID'ler reddedilir. Çıkış yapıldığında veya API anahtarı değiştirildiğinde <code>clearPartnerLocalCaches()</code> ile önceki hesaba ait yerel önbellek de sıfırlanır.
+</p>
+
+<div class="figure">
+  
+<svg viewBox="0 0 760 196" width="100%" xmlns="http://www.w3.org/2000/svg" style="font-family:'Segoe UI',Arial,sans-serif;">
+  <defs>
+    <marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1f4e79"/>
+    </marker>
+    <marker id="a-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b91c1c"/>
+    </marker>
+    <marker id="a-grn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    </marker>
+  </defs>
+
+  <text x="12" y="18" font-size="9.4" font-weight="700" fill="#0f2c47">A) Steam OpenID 2.0 ve Steam Guard Giriş Akışı</text>
+  <rect x="12" y="26" width="152" height="44" rx="5" fill="#eaf1f8" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="88" y="45" text-anchor="middle" font-size="9.1" font-weight="700" fill="#0f2c47">1. Gizli WebView</text>
+  <text x="88" y="59" text-anchor="middle" font-size="8" fill="#334155">Yalnızca Valve HTTPS adresleri</text>
+
+  <rect x="192" y="26" width="166" height="44" rx="5" fill="#eaf1f8" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="275" y="45" text-anchor="middle" font-size="9.1" font-weight="700" fill="#0f2c47">2. Steam Girişi + Guard</text>
+  <text x="275" y="59" text-anchor="middle" font-size="8" fill="#334155">Şifre uygulamaya gelmez</text>
+
+  <rect x="386" y="26" width="174" height="44" rx="5" fill="#1f4e79"/>
+  <text x="473" y="45" text-anchor="middle" font-size="9.1" font-weight="700" fill="#ffffff">3. check_authentication</text>
+  <text x="473" y="59" text-anchor="middle" font-size="8" fill="#dbeafe">İmza Valve sunucusundan teyit</text>
+
+  <rect x="588" y="26" width="160" height="44" rx="5" fill="#dcfce7" stroke="#166534" stroke-width="1.2"/>
+  <text x="668" y="45" text-anchor="middle" font-size="9.1" font-weight="700" fill="#14532d">4. Oturum Açılır</text>
+  <text x="668" y="59" text-anchor="middle" font-size="8" fill="#166534">is_valid:true → SteamID64</text>
+
+  <line x1="164" y1="48" x2="190" y2="48" stroke="#1f4e79" stroke-width="1.4" marker-end="url(#a2)"/>
+  <line x1="358" y1="48" x2="384" y2="48" stroke="#1f4e79" stroke-width="1.4" marker-end="url(#a2)"/>
+  <line x1="560" y1="48" x2="586" y2="48" stroke="#15803d" stroke-width="1.4" marker-end="url(#a-grn)"/>
+
+  <text x="12" y="98" font-size="9.4" font-weight="700" fill="#0f2c47">B) Oyun Eklerken Partner Sahiplik Kontrolü (verifyPartnerAppOwnership)</text>
+  <rect x="12" y="108" width="138" height="48" rx="5" fill="#f8fafc" stroke="#475569" stroke-width="1.2"/>
+  <text x="81" y="128" text-anchor="middle" font-size="9.1" font-weight="700" fill="#0f172a">Girilen AppID</text>
+  <text x="81" y="143" text-anchor="middle" font-size="8" fill="#475569">Biçim kontrolü</text>
+
+  <rect x="176" y="106" width="168" height="52" rx="5" fill="#fff7ed" stroke="#c55a11" stroke-width="1.2"/>
+  <text x="260" y="122" text-anchor="middle" font-size="8.8" font-weight="700" fill="#9a3412">1. Wishlist Yetkisi</text>
+  <text x="260" y="135" text-anchor="middle" font-size="7.9" fill="#7c2d12">GetAppWishlistReporting</text>
+  <text x="260" y="148" text-anchor="middle" font-size="7.7" fill="#7c2d12">Yetkili özet verisi var mı?</text>
+
+  <rect x="366" y="106" width="168" height="52" rx="5" fill="#fff7ed" stroke="#c55a11" stroke-width="1.2"/>
+  <text x="450" y="122" text-anchor="middle" font-size="8.8" font-weight="700" fill="#9a3412">2 &amp; 3. Demo / Paket Eşleşmesi</text>
+  <text x="450" y="135" text-anchor="middle" font-size="7.9" fill="#7c2d12">Demo fullgame.appid veya</text>
+  <text x="450" y="148" text-anchor="middle" font-size="7.7" fill="#7c2d12">GetDetailedSales listesi</text>
+
+  <rect x="568" y="100" width="180" height="36" rx="5" fill="#dcfce7" stroke="#166534" stroke-width="1.2"/>
+  <text x="658" y="116" text-anchor="middle" font-size="8.8" font-weight="700" fill="#14532d">Doğrulandı → Listeye Eklenir</text>
+  <text x="658" y="128" text-anchor="middle" font-size="7.7" fill="#166534">Partner ID ile ilişkilendirilir</text>
+
+  <rect x="568" y="146" width="180" height="36" rx="5" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.2"/>
+  <text x="658" y="162" text-anchor="middle" font-size="8.8" font-weight="700" fill="#991b1b">Eşleşmedi → Reddedilir</text>
+  <text x="658" y="174" text-anchor="middle" font-size="7.7" fill="#991b1b">Başka stüdyonun oyunu eklenemez</text>
+
+  <line x1="150" y1="132" x2="174" y2="132" stroke="#1f4e79" stroke-width="1.4" marker-end="url(#a2)"/>
+  <line x1="344" y1="132" x2="364" y2="132" stroke="#1f4e79" stroke-width="1.4" marker-end="url(#a2)"/>
+  <line x1="534" y1="122" x2="566" y2="118" stroke="#15803d" stroke-width="1.4" marker-end="url(#a-grn)"/>
+  <line x1="534" y1="142" x2="566" y2="162" stroke="#b91c1c" stroke-width="1.4" marker-end="url(#a-red)"/>
+</svg>
+
+  <div class="figure-caption"><b>Şekil 3:</b> (A) Uygulama içi WebView üzerinden Steam OpenID 2.0 ve Steam Guard doğrulama adımları. (B) Oyun eklerken yabancı AppID'leri engelleyen üç aşamalı Partner sahiplik kontrolü.</div>
+</div>
+
+<h2>3.2. Oyun Türüne Özel Tablolar ve Tüm Ekranlarda Yenileme</h2>
+<p>
+  Steamworks'te çıkış öncesi bir oyun, ücretsiz demo, playtest ve tam sürüm oyun aynı metriklere sahip değildir. Örneğin bir demoda brüt gelir veya iade oranı olmaz; bir playtestte ise mağaza inceleme sekmesi bulunmaz. <code>steam.tsx</code> ekranı, seçili oyunun türüne göre (<code>unreleased</code>, <code>demo</code>, <code>playtest</code>, <code>released</code>) başlıkları, KPI kutularını ve tablo satırlarını otomatik olarak değiştirir.
+</p>
+<p>
+  Testler sırasında fark edilen bir diğer sorun, bir sayfada aşağı çekerek yenileme yapıldığında diğer sekmelerdeki sayıların eski kalmasıydı. Verilerin yönetimi <code>GameContext.tsx</code> içinde merkezileştirilerek <code>refreshAllAppData</code> fonksiyonu eklendi; böylece herhangi bir sekmede yenileme yapıldığında tüm oyunların Steam ve telemetri verileri aynı anda güncellenir.
+</p>
+
+<h2>3.3. Görev Takibi (CRUD), Telemetri ve AI Copilot</h2>
+<p>
+  Görev ve hata takibi için <code>tasks.tsx</code> ekranı ve <code>useDevTasks.ts</code> kancası yazıldı. Geliştirici görev başlığı, açıklama, kategori (Denge, Hata, Steam, Pazarlama, Genel), öncelik ve durum bilgisiyle yeni kayıt ekleyebilir; liste <code>FlatList</code> ile gösterilir, arama ve filtreleme <code>useMemo</code> ile yapılır. Satıra dokunarak durum değiştirilebilir, düzenleme penceresiyle kayıt güncellenebilir veya onay alınarak silinebilir. Ayrıca <code>/match/[id]</code> maç detay ekranındaki butonla, sorunlu bir test maçından doğrudan önceden doldurulmuş bir denge görevi oluşturulabilir. İkinci kalıcı CRUD akışı ise <code>HeaderBar.tsx</code> içindeki oyun ekleme, listeleme, düzenleme ve silme menüsüdür.
+</p>
+<p>
+  AI Copilot ekranı (<code>copilot.tsx</code>), bilgisayarda yerel Wi-Fi üzerinden çalıştırılan Python FastAPI sunucusuna bağlanır. Üst çubukta <code>/api/health</code> isteğiyle sunucu durumu ve yüklü maç sayısı gösterilir. Kullanıcı örneğin <i>"Kazanma oranları grafiği"</i> veya <i>"Ölüm bölgelerini tablo olarak göster"</i> yazdığında dönen yapısal grafik ve tablo verileri <code>CopilotVisualCard.tsx</code> ile sohbet balonunun içinde çizilir. Mesaj üzerindeki <b>XAI</b> butonuna basıldığında modelin algıladığı niyet, güven oranı ve çıkarılan slotlar görülebilir. Bilgisayardaki sunucu kapalıysa uygulama hata verip kapanmak yerine eldeki Steam ve telemetri verileriyle çevrimdışı yedek yanıt moduna geçer.
+</p>
+
+<h2>3.4. Arayüz Tasarımı, Renk Paleti ve Uygulama İkonu</h2>
+<p>
+  İlk tasarımda çok fazla kutucuk ve Steam web sayfasından alınmış gibi duran parlak mavi bağlantılar ekranı yoruyordu. Tasarım yenilenerek <code>theme.ts</code> içinde koyu lacivert tonlara dayanan daha sade bir renk paleti belirlendi. Alt sekme çubuğu (<code>AnimatedTabBar.tsx</code>) <code>react-native-reanimated</code> kullanılarak aktif sekmenin altında kavisli bir yuva ve yukarı kalkan ikonla hareket edecek şekilde düzenlendi. Uygulama ikonu, Android adaptive icon ve açılış ekranı da koyu lacivert zemin (<code>#0E1B2B</code>) üzerine özel logoyla yeniden hazırlandı (Şekil 4).
+</p>
+
+<div class="figure">
+  <div class="palette-wrap">
+    <div class="brand-preview">
+      <img src="file:///C:/Users/tanca/OneDrive/Belgeler/GitHub/Echophobia_DevApp/DevApp/assets/images/icon.png" alt="Uygulama İkonu" />
+      <div class="muted" style="margin-top:4px;">Uygulama İkonu<br/>(1024×1024)</div>
+    </div>
+    <div class="swatch-grid">
+      <div class="swatch"><div class="swatch-color" style="background:#0E1B2B;"></div><div class="swatch-info"><b>#0E1B2B</b><br/>Ana Zemin</div></div>
+      <div class="swatch"><div class="swatch-color" style="background:#152840;"></div><div class="swatch-info"><b>#152840</b><br/>Kart Yüzeyi</div></div>
+      <div class="swatch"><div class="swatch-color" style="background:#30ACFF;"></div><div class="swatch-info"><b>#30ACFF</b><br/>Vurgu Rengi</div></div>
+      <div class="swatch"><div class="swatch-color" style="background:#5A81B1;"></div><div class="swatch-info"><b>#5A81B1</b><br/>İkincil Metin</div></div>
+      <div class="swatch"><div class="swatch-color" style="background:#44AD31;"></div><div class="swatch-info"><b>#44AD31</b><br/>Başarı / Artış</div></div>
+      <div class="swatch"><div class="swatch-color" style="background:#ECA11F;"></div><div class="swatch-info"><b>#ECA11F</b><br/>Uyarı</div></div>
+      <div class="swatch"><div class="swatch-color" style="background:#DC3C3C;"></div><div class="swatch-info"><b>#DC3C3C</b><br/>Hata / Silme</div></div>
+    </div>
+  </div>
+  <div class="figure-caption"><b>Şekil 4:</b> Uygulamada kullanılan koyu lacivert (<code>#0E1B2B</code>) zeminli özel logo ve <code>src/constants/theme.ts</code> renk paleti.</div>
+</div>
+
+<h2>3.5. Ders Değerlendirme Kriterleri ve Kontroller</h2>
+<p>
+  Ders kapsamında verilen 10 değerlendirme kriterinin projedeki karşılıkları Tablo 3'te toplanmıştır. Son derleme öncesinde yapılan kontrollerde <code>tsc --noEmit</code> sıfır hata, <code>eslint src</code> sıfır hata ve sıfır uyarı, <code>npx expo install --check</code> tam uyumluluk ve <code>npx expo config --type introspect</code> geçerli yapılandırma sonucu vermiştir.
+</p>
+
+<table class="data-table">
+  <thead>
+    <tr>
+      <th class="center" style="width:5%;">No</th>
+      <th style="width:27%;">Değerlendirme Kriteri</th>
+      <th class="center" style="width:7%;">Not</th>
+      <th style="width:61%;">Projedeki Karşılığı</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td class="center"><b>1</b></td>
+      <td>Projenin çalışması ve temel işlevler</td>
+      <td class="center">15</td>
+      <td>Expo SDK 58 üzerinde hatasız derleme, EAS Build ile alınan Android APK'nın gerçek cihazda giriş, canlı veri, yenileme, CRUD ve sohbet testleri.</td>
+    </tr>
+    <tr>
+      <td class="center"><b>2</b></td>
+      <td>React Native temel bileşenlerinin doğru kullanımı</td>
+      <td class="center">10</td>
+      <td><code>View</code>, <code>Text</code>, <code>StyleSheet</code>, <code>FlatList</code>, <code>ScrollView</code>, <code>TouchableOpacity</code>, <code>TextInput</code>, <code>Modal</code>, <code>Image</code>, <code>ActivityIndicator</code>, <code>RefreshControl</code>, <code>KeyboardAvoidingView</code>, <code>Alert</code>.</td>
+    </tr>
+    <tr>
+      <td class="center"><b>3</b></td>
+      <td>Ekranlar ve Navigation</td>
+      <td class="center">5</td>
+      <td>5 sekmeli özel alt menü (<code>(tabs)/_layout.tsx</code>) ve <code>/login</code>, <code>/tasks</code>, <code>/analytics</code>, dinamik <code>/match/[id]</code> Stack sayfaları.</td>
+    </tr>
+    <tr>
+      <td class="center"><b>4</b></td>
+      <td>State ve React Hooks kullanımı</td>
+      <td class="center">10</td>
+      <td><code>useState</code>, <code>useEffect</code>, <code>useMemo</code>, <code>useCallback</code>, <code>useRef</code>, <code>useContext</code> (<code>AuthContext</code>, <code>GameContext</code>) ve <code>useDevTasks</code> özel hook'u.</td>
+    </tr>
+    <tr>
+      <td class="center"><b>5</b></td>
+      <td>Veri ekleme / silme / güncelleme / listeleme (CRUD)</td>
+      <td class="center">10</td>
+      <td><code>tasks.tsx</code> (görev/hata takibi) ve <code>HeaderBar.tsx</code> (oyun/proje yönetimi) üzerinde <code>FlatList</code> + <code>AsyncStorage</code> ile kalıcı iki ayrı CRUD yapısı.</td>
+    </tr>
+    <tr>
+      <td class="center"><b>6</b></td>
+      <td>API veya veri kaynağı entegrasyonu</td>
+      <td class="center">10</td>
+      <td>Valve <code>IPartnerFinancialsService</code> ve Store API (<code>steamService.ts</code>), bulut telemetri akışı (<code>telemetryService.ts</code>) ve Python AI Copilot API (<code>copilotService.ts</code>).</td>
+    </tr>
+    <tr>
+      <td class="center"><b>7</b></td>
+      <td>Login giriş kısmının olması</td>
+      <td class="center">10</td>
+      <td>Resmi Steam OpenID 2.0 + Steam Guard girişi (<code>login.tsx</code>, <code>steamAuthService.ts</code>), oturum koruması ve onaylı çıkış.</td>
+    </tr>
+    <tr>
+      <td class="center"><b>8</b></td>
+      <td>Kullanıcı arayüzü ve kullanılabilirlik (UI/UX)</td>
+      <td class="center">10</td>
+      <td>Koyu lacivert sade tema, animasyonlu alt bar, klavye uyumlu sohbet alanı, boş durum/yükleme uyarıları ve özel ikon/açılış ekranı.</td>
+    </tr>
+    <tr>
+      <td class="center"><b>9</b></td>
+      <td>Kod kalitesi ve proje mimarisi</td>
+      <td class="center">10</td>
+      <td>Katmanlı klasör düzeni, 18 kullanılmayan dosyanın temizlenmesi, kişisel verilerin koddan kaldırılması, <code>tsc</code> ve <code>eslint</code> 0 hata.</td>
+    </tr>
+    <tr>
+      <td class="center"><b>10</b></td>
+      <td>Proje sunumu ve öğrencinin koduna hâkimiyeti</td>
+      <td class="center">10</td>
+      <td>Canlı telefon demosu, GitHub deposu dokümantasyonu ve teknik sunum hazırlığı.</td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- BÖLÜM 4 -->
+<h1 style="page-break-before: always;">4. KARŞILAŞILAN SORUNLAR, ÇÖZÜMLER VE SINIRLILIKLAR</h1>
+
+<h2>4.1. Planlanan ve Tamamlanan İşler</h2>
+<table class="data-table">
+  <thead>
+    <tr>
+      <th style="width:30%;">İş Kalemi</th>
+      <th class="center" style="width:15%;">Durum</th>
+      <th style="width:55%;">Yapılan Uygulama</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Steam OpenID 2.0 + Steam Guard girişi</td>
+      <td class="center"><span class="badge ok">Tamamlandı</span></td>
+      <td>WebView alan adı kısıtlaması ve Valve <code>check_authentication</code> imza kontrolü eklendi.</td>
+    </tr>
+    <tr>
+      <td>Canlı Steamworks Partner &amp; Store API</td>
+      <td class="center"><span class="badge ok">Tamamlandı</span></td>
+      <td>Üç aşamalı sahiplik kontrolü, oyun türüne özel tablolar ve artımlı önbellek yazıldı.</td>
+    </tr>
+    <tr>
+      <td>Görev CRUD, Telemetri ve Grafikler</td>
+      <td class="center"><span class="badge ok">Tamamlandı</span></td>
+      <td><code>/tasks</code>, <code>/telemetry</code>, <code>/match/[id]</code> ve <code>/analytics</code> ekranları bağlandı.</td>
+    </tr>
+    <tr>
+      <td>AI Copilot sohbet ve grafik kartları</td>
+      <td class="center"><span class="badge ok">Tamamlandı</span></td>
+      <td>Yerel Python API istemcisi, sohbet içi grafik/tablo kartları ve klavye uyumu eklendi.</td>
+    </tr>
+    <tr>
+      <td>Android APK Derleme (EAS Build)</td>
+      <td class="center"><span class="badge ok">Tamamlandı</span></td>
+      <td><code>eas.json</code> preview profili APK üretecek şekilde düzenlenip telefona kuruldu.</td>
+    </tr>
+    <tr>
+      <td>Steamworks yazma / düzenleme işlemleri</td>
+      <td class="center"><span class="badge err">Kapsam Dışı</span></td>
+      <td>Valve API kuralları gereği uygulama salt-okunur takip aracı olarak bırakıldı.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>4.2. Geliştirme ve Gerçek Cihaz Testinde Yaşanan Sorunlar</h2>
+<p>
+  Uygulama EAS Build ile APK olarak paketlenip gerçek bir Android telefona kurulduğunda, sadece geliştirme sunucusunda çalışırken fark edilmeyen birkaç teknik sorunla karşılaşıldı ve tek tek giderildi:
+</p>
+<ol>
+  <li><b>Giriş Ekranı Güvenliği:</b> İlk versiyonda sadece Steam kullanıcı adı girilerek profil çekilebiliyordu; başkasının adıyla giriş yapılabildiği için bu yöntem kaldırıldı ve resmi Steam OpenID 2.0 + Steam Guard akışına geçildi.</li>
+  <li><b>Yabancı AppID Girişi ve Kişisel Veriler:</b> Başka bir oyunun AppID'si girildiğinde anlık oyuncu sayısı dışında tüm değerlerin sıfır geldiği görüldü. Hem başkasının oyununu eklemeyi kapatmak için 3 kademeli sahiplik denetimi eklendi hem de geliştirme sırasında kodda kalmış tüm kişisel oyun ID'leri ve test anahtarları temizlendi.</li>
+  <li><b>EAS Derlemesinde <code>npm ci</code> Hatası:</b> Bilgisayarda <code>tsc</code> ve <code>eslint</code> hatasız geçmesine rağmen EAS'ın Linux sunucusunda <code>npm ci --include=dev</code> komutu 27 paketin kilit dosyasında eksik olduğu gerekçesiyle (<code>@react-native/metro-config@0.88.2</code> ve alt paketleri) hata verdi. İncelemede yerel bilgisayardaki kullanıcı <code>.npmrc</code> dosyasında bulunan <code>legacy-peer-deps=true</code> ayarının bu paketleri lock dosyasına yazmadığı anlaşıldı. Proje içine <code>DevApp/.npmrc</code> (<code>legacy-peer-deps=false</code>) eklenip <code>package-lock.json</code> yeniden üretilince EAS derlemesi sorunsuz tamamlandı.</li>
+  <li><b>Sohbet Ekranında Klavyenin Yazma Alanını Kapatması:</b> APK telefonda denendiğinde AI Copilot ekranında klavye açılınca mesaj kutusu ve gönder butonunun klavyenin altında kaldığı görüldü. <code>copilot.tsx</code> içindeki <code>KeyboardAvoidingView</code> Android için de <code>behavior="padding"</code> olarak açıldı, <code>app.json</code> içine <code>softwareKeyboardLayoutMode: "resize"</code> eklendi ve Android'de klavye açıkken <code>AnimatedTabBar</code> gizlenecek şekilde güncellendi.</li>
+  <li><b>Uygulama İkonunun Taşması ve Expo Açılış Ekranı:</b> Eklenen ham logo (<code>780×631</code>) kenar boşluğu olmadan ve hem ön plan hem arka plan olarak verildiği için telefon ana ekranında orantısız büyük görünüyordu; ayrıca ilk açılışta Expo logosu çıkıyordu. Logo, Android adaptive icon güvenli dairesi (<code>66/108</code>) içine oturacak şekilde <code>1024×1024</code> olarak yeniden üretildi ve <code>splash-icon.png</code> koyu lacivert (<code>#0E1B2B</code>) zeminli özel logoyla değiştirildi.</li>
+</ol>
+
+<h2>4.3. Sınırlılıklar</h2>
+<p>
+  Mevcut sürümde bilinçli olarak bırakılan üç teknik sınır bulunmaktadır. Birincisi, AI Copilot arka ucu şu an geliştiricinin bilgisayarında yerel Wi-Fi üzerinden (<code>http://192.168.x.x:8000</code>) çalıştığından Android 9+ derlemelerinde <code>withCleartextTraffic.js</code> eklentisi gerekmektedir; dış ağdan güvenli kullanım için sunucunun HTTPS arkasına alınması gerekir. İkincisi, Partner API anahtarı şu an cihaz içi <code>AsyncStorage</code> üzerinde tutulmaktadır; bir sonraki aşamada donanım destekli anahtarlık sağlayan <code>expo-secure-store</code> paketine geçilmesi daha güvenli olacaktır. Üçüncüsü, kod çapraz platform yazılsa da canlı cihaz testleri ve derleme doğrulaması Android APK üzerinde yapılmış, Apple geliştirici hesabı gerektiren iOS dağıtımı kapsam dışı bırakılmıştır.
+</p>
+
+<!-- BÖLÜM 5 -->
+<h1>5. SONUÇ VE GELECEK ÇALIŞMALAR</h1>
+<p>
+  Bu çalışmada bağımsız oyun geliştiricilerinin günlük takip işlerini telefona taşıyan <b>Steam DevApp</b> uygulaması React Native ve Expo SDK 58 ile geliştirildi. Proje yalnızca sabit veriler gösteren bir arayüz denemesi olarak kalmadı; gerçek Steam OpenID 2.0 girişi, 3 kademeli Partner sahiplik kontrolü, canlı Steamworks API tabloları, bulut telemetri takibi, yerel CRUD görev yönetimi ve AI Copilot sohbet desteğiyle çalışır bir Android APK haline getirildi. Kaynak kodların tamamı <a href="https://github.com/KeremTancan/Echophobia_DevApp">https://github.com/KeremTancan/Echophobia_DevApp</a> adresinde erişilebilir durumdadır.
+</p>
+<p>
+  İlerleyen sürümlerde Partner API anahtarının <code>expo-secure-store</code> ile şifrelenerek saklanması, AI Copilot sunucusunun HTTPS destekli uzak bir sunucuya taşınması, yeni inceleme veya belirli wishlist eşikleri için anlık bildirim (push notification) eklenmesi ve uygulamanın Google Play kapalı test kanalında farklı geliştiricilerle denenmesi planlanmaktadır.
+</p>
+
+<!-- BÖLÜM 6 -->
+<h1>6. KAYNAKÇA</h1>
+<ol class="ref-list">
+  <li>Meta Platforms, Inc. (2025). <i>React Native Documentation (v0.88) — Core Components &amp; KeyboardAvoidingView</i>. https://reactnative.dev/docs/getting-started</li>
+  <li>Expo. (2026). <i>Expo SDK 58, Expo Router &amp; EAS Build Documentation</i>. https://docs.expo.dev/</li>
+  <li>Valve Corporation. (2025). <i>Steamworks Web API Reference — IPartnerFinancialsService &amp; Storefront API</i>. https://partner.steamgames.com/doc/webapi/IPartnerFinancialsService</li>
+  <li>OpenID Foundation. (2007). <i>OpenID Authentication 2.0 — Final Specification</i>. https://openid.net/specs/openid-authentication-2_0.html</li>
+  <li>Microsoft Corporation. (2025). <i>TypeScript Documentation &amp; Handbook</i>. https://www.typescriptlang.org/docs/</li>
+  <li>Software Mansion. (2025). <i>React Native Reanimated 4 Documentation</i>. https://docs.swmansion.com/react-native-reanimated/</li>
+  <li>Android Developers. (2025). <i>Adaptive Icons Design Guidelines &amp; Splash Screens API</i>. https://developer.android.com/develop/ui/views/launch/icon_design_adaptive</li>
+</ol>
+
+</body>
+</html>

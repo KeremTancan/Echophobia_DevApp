@@ -11,9 +11,11 @@ import {
 import {
   fetchLiveGameTelemetry,
   syncIncrementalTelemetry,
+  enrichStatsWithCopilotNLP,
   GameTelemetryStats,
   FALLBACK_TELEMETRY_STATS,
 } from '../services/telemetryService';
+import { getCopilotServerUrl } from '../services/copilotService';
 
 export type { GameInfo, GameStatus, PartnerIdentity, SteamworksStats };
 
@@ -142,6 +144,14 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         }
 
         setTelemetryStats(cachedTelemetry);
+
+        // Arka planda Copilot API açıksa gerçek BiGRU Seq2Seq özetleriyle zenginleştir
+        getCopilotServerUrl()
+          .then((url) => enrichStatsWithCopilotNLP(cachedTelemetry, url))
+          .then((enriched) => {
+            if (active && enriched) setTelemetryStats(enriched);
+          })
+          .catch(() => {});
       })
       .catch(() => {})
       .finally(() => {
@@ -218,6 +228,14 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         applyMetricsToGameList(freshMap);
       }
       setTelemetryStats(telemetrySyncRes.stats);
+
+      // Yeni gelen maçları Copilot hibrit NLP modeliyle zenginleştir (sunucu açıksa)
+      getCopilotServerUrl()
+        .then((url) => enrichStatsWithCopilotNLP(telemetrySyncRes.stats, url))
+        .then((enriched) => {
+          if (enriched) setTelemetryStats(enriched);
+        })
+        .catch(() => {});
 
       const nowStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
       setLastSyncedAt(nowStr);
